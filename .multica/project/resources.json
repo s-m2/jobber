@@ -1,0 +1,6 @@
+{
+  "project_id": "3aeb583e-e00c-41a4-bb8f-9f955e9ea6ab",
+  "project_title": "Jobber v1 — Autonomous Job Application Agent",
+  "project_description": "Self-contained, local-first TypeScript job application agent (Track A: US Remote C2C/1099/B2B/EOR; Track B: Poland/EU English B2B via Polish JDG). Architecture blueprint in docs/ARCHITECTURE.md.",
+  "resources": []
+}

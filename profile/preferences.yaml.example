@@ -1,79 +1,68 @@
-# Copy to profile/preferences.yaml (gitignored) and customize
+# Jobber Profile Preferences
+# Copy this file to profile/preferences.yaml and fill in your values
 
-candidate:
-  fullName: "Your Name"
-  email: "jobs@yourdomain.com"          # Dedicated Mail-in-a-Box agent address
-  phone: "+48 XXX XXX XXX"
-  location:
-    city: "Krakow"
-    country: "Poland"
-    timezone: "Europe/Warsaw"
-    willingToOverlapUsHours: true
-  citizenship:
-    usCitizen: true
-    requiresUsSponsorship: false
-    polishJdgB2bReady: true
-  languages:
-    english: "native"
-    polish: "none"
+# Personal Information
+personal:
+  full_name: "John Doe"
+  email: "john.doe@example.com"
+  phone: "+1-555-123-4567"
+  location: "San Francisco, CA, USA"
+  linkedin: "https://linkedin.com/in/johndoe"
+  github: "https://github.com/johndoe"
+  portfolio: "https://johndoe.dev"
 
-tracks:
-  us_remote:
-    enabled: true
-    targetTitles:
-      - "Senior Software Engineer"
-      - "Staff Software Engineer"
-      - "Backend Engineer"
-      - "Full Stack Engineer"
-    acceptedContracts:
-      - "1099"
-      - "c2c"
-      - "b2b"
-      - "eor"
-      - "w2_international_remote"
-    minCompensationUsd: 120000
-    dealbreakers:
-      - "security clearance"
-      - "ts/sci"
-      - "itar"
-      - "must reside in the united states"
-      - "us residency required"
+# Work Authorization (Track A: US Remote C2C/1099/B2B/EOR; Track B: Poland/EU English B2B via Polish JDG)
+work_authorization:
+  track: "A"  # "A" for US, "B" for Poland/EU
+  us:
+    citizenship: "US Citizen"
+    visa_status: "None required"
+    preferred_engagement: "C2C"  # C2C, 1099, B2B, EOR
+  eu:
+    citizenship: "Polish"
+    visa_status: "EU Citizen"
+    company_type: "JDG"  # Jednostka Działalności Gospodarczej
+    vat_id: "PL1234567890"
 
-  pl_eu_english:
-    enabled: true
-    targetTitles:
-      - "Senior Software Engineer"
-      - "Senior Backend Engineer"
-      - "Senior Full Stack Engineer"
-      - "Staff Engineer"
-    locations:
-      - "Krakow"
-      - "Remote"
-    acceptedContracts:
-      - "b2b"
-    allowUopAsBorderline: false
-    minRatePlnMonthlyNet: 22000
-    dealbreakers:
-      - "fluent polish"
-      - "polish language required"
-      - "język polski"
+# Job Preferences
+job_preferences:
+  roles:
+    - "Senior Software Engineer"
+    - "Staff Software Engineer"
+    - "Engineering Lead"
+  technologies:
+    - "TypeScript"
+    - "React"
+    - "Node.js"
+    - "Python"
+    - "PostgreSQL"
+    - "AWS"
+    - "Kubernetes"
+  locations:
+    - "Remote (US)"
+    - "Remote (EU)"
+  salary_expectations:
+    track_a_usd_per_year: 180000
+    track_b_eur_per_month: 12000
+  employment_types:
+    - "Full-time"
+    - "Contract"
+  seniority: "senior"
 
-autonomy:
-  dryRunDefault: true                   # Flip to false per adapter once verified
-  autoApplyMinScore: 75
-  reviewMinScore: 60
-  maxApplicationsPerDay: 10
-  companyCooldownDays: 30
+# Application Settings
+application:
+  cover_letter_template: "default"
+  auto_apply: false
+  max_applications_per_day: 10
+  preferred_job_boards:
+    - "LinkedIn"
+    - "Indeed"
+    - "Wellfound"
+    - "Otta"
 
+# LLM Settings (can be overridden by .env)
 llm:
-  provider: "openrouter"
-  baseUrl: "https://openrouter.ai/api/v1"
-  fastModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
-  smartModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
-
-screeningDefaults:
-  "Are you legally authorized to work in the United States?": "Yes (US Citizen)"
-  "Will you now or in the future require sponsorship for employment visa status in the US?": "No"
-  "Where are you currently located?": "Krakow, Poland (US Citizen; available for US timezone overlap)"
-  "Preferred contract type": "B2B (Polish JDG) / 1099 / C2C / EOR"
-  "Notice period": "Immediate / 2 weeks"
+  fast_model: "openai/gpt-4o-mini"
+  smart_model: "openai/gpt-4o"
+  temperature: 0.2
+  max_tokens: 4096
