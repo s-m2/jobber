@@ -1,0 +1,79 @@
+# Copy to profile/preferences.yaml (gitignored) and customize
+
+candidate:
+  fullName: "Your Name"
+  email: "jobs@yourdomain.com"          # Dedicated Mail-in-a-Box agent address
+  phone: "+48 XXX XXX XXX"
+  location:
+    city: "Krakow"
+    country: "Poland"
+    timezone: "Europe/Warsaw"
+    willingToOverlapUsHours: true
+  citizenship:
+    usCitizen: true
+    requiresUsSponsorship: false
+    polishJdgB2bReady: true
+  languages:
+    english: "native"
+    polish: "none"
+
+tracks:
+  us_remote:
+    enabled: true
+    targetTitles:
+      - "Senior Software Engineer"
+      - "Staff Software Engineer"
+      - "Backend Engineer"
+      - "Full Stack Engineer"
+    acceptedContracts:
+      - "1099"
+      - "c2c"
+      - "b2b"
+      - "eor"
+      - "w2_international_remote"
+    minCompensationUsd: 120000
+    dealbreakers:
+      - "security clearance"
+      - "ts/sci"
+      - "itar"
+      - "must reside in the united states"
+      - "us residency required"
+
+  pl_eu_english:
+    enabled: true
+    targetTitles:
+      - "Senior Software Engineer"
+      - "Senior Backend Engineer"
+      - "Senior Full Stack Engineer"
+      - "Staff Engineer"
+    locations:
+      - "Krakow"
+      - "Remote"
+    acceptedContracts:
+      - "b2b"
+    allowUopAsBorderline: false
+    minRatePlnMonthlyNet: 22000
+    dealbreakers:
+      - "fluent polish"
+      - "polish language required"
+      - "język polski"
+
+autonomy:
+  dryRunDefault: true                   # Flip to false per adapter once verified
+  autoApplyMinScore: 75
+  reviewMinScore: 60
+  maxApplicationsPerDay: 10
+  companyCooldownDays: 30
+
+llm:
+  provider: "openrouter"
+  baseUrl: "https://openrouter.ai/api/v1"
+  fastModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
+  smartModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
+
+screeningDefaults:
+  "Are you legally authorized to work in the United States?": "Yes (US Citizen)"
+  "Will you now or in the future require sponsorship for employment visa status in the US?": "No"
+  "Where are you currently located?": "Krakow, Poland (US Citizen; available for US timezone overlap)"
+  "Preferred contract type": "B2B (Polish JDG) / 1099 / C2C / EOR"
+  "Notice period": "Immediate / 2 weeks"
