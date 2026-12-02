@@ -55,3 +55,4 @@ data/
 # Misc
 *.tgz
 *.tar.gz
+*.local
