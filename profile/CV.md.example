@@ -1,46 +1,78 @@
-# Full Name
+# Jan Kowalski
+**Senior Software Engineer** | Krakow, Poland | +48 123 456 789 | jan.kowalski@example.com
+**LinkedIn:** linkedin.com/in/jankowalski | **GitHub:** github.com/jankowalski
+**Citizenship:** US & Poland | **Work Auth:** US (1099/C2C/B2B/EOR), EU (B2B/JDG/UoP)
 
-- **Location:** Krakow, Poland (CET / CEST — flexible for US timezone overlap)
-- **Citizenship / Work Auth:** US Citizen; Polish Sole Proprietorship (JDG) for B2B invoicing
-- **Email:** jobs@yourdomain.com
-- **Phone:** +48 XXX XXX XXX
-- **GitHub:** https://github.com/yourhandle
-- **LinkedIn:** https://linkedin.com/in/yourhandle
-- **Website:** https://yourdomain.com
+---
 
 ## Summary
+Senior full-stack engineer with 8+ years building scalable web applications, distributed systems, and developer platforms. Expert in TypeScript, React, Node.js, PostgreSQL, and cloud infrastructure (AWS/GCP). Proven track record of leading teams, architecting micro-frontends, and delivering high-impact products in fintech and SaaS. Open to US remote (B2B/1099/C2C/EOR) and Poland/EU remote/hybrid (B2B/UoP) roles.
 
-Senior Software Engineer with X+ years of experience building distributed backend systems, TypeScript/Node.js applications, and cloud infrastructure. Experienced working asynchronously and overlapping with US engineering teams.
-
-## Skills
-
-- **Languages:** TypeScript, JavaScript, Python, Go, SQL
-- **Backend & Data:** Node.js, PostgreSQL, SQLite, Redis, GraphQL, REST
-- **Cloud & DevOps:** AWS, Docker, Linux, Terraform, CI/CD
-- **Frontend:** React, Tailwind CSS, Vite
+---
 
 ## Experience
 
-### Senior Software Engineer — Example Corp
-- **Dates:** 2022-03 – Present
-- **Location:** Remote (US)
-- Architected and maintained high-throughput event ingestion pipelines processing 50M+ events/day.
-- Led migration from legacy monolith to modular TypeScript services, cutting p95 latency by 42%.
-- Mentored 4 engineers and owned on-call reliability improvements (99.95% uptime).
+### Staff Software Engineer | Acme FinTech Inc. (US-based, remote from Krakow)
+**Jan 2022 – Present** | TypeScript, React, Node.js, PostgreSQL, AWS, Kubernetes, GraphQL
 
-### Software Engineer — Previous Company Inc.
-- **Dates:** 2019-01 – 2022-02
-- **Location:** Remote
-- Built customer-facing analytics dashboards and internal developer tooling in React and Node.js.
-- Reduced AWS infrastructure spend by 28% via query optimization and right-sizing compute.
+- Architected and led migration from monolithic Rails API to micro-frontend architecture with 12 independently deployable React applications, reducing deployment risk by 80% and enabling 50+ deployments/day
+- Designed and implemented a real-time transaction processing pipeline using Node.js workers and Kafka, handling 10M+ transactions/day with 99.99% uptime
+- Built internal developer platform (CLI, scaffolding, shared component library) adopted by 60+ engineers, cutting new service bootstrap time from 2 weeks to 2 hours
+- Mentored 8 engineers across 3 teams; established code review standards, RFC process, and on-call rotation
+- **Key metrics:** 40% reduction in p99 latency, 60% fewer production incidents, $200K/yr infrastructure savings
 
-## Projects
+### Senior Software Engineer | GlobalPay Solutions (Poland, hybrid)
+**Mar 2019 – Dec 2021** | TypeScript, React, Redux, Node.js, PostgreSQL, Docker, GCP
 
-### Jobber — Autonomous Job Application Agent
-- **URL:** https://github.com/yourhandle/jobber
-- Local-first TypeScript agent with SQLite tracking, grounded Typst resume tailoring, stealth browser ATS automation, and IMAP status classification.
+- Led frontend rewrite of customer dashboard from AngularJS to React/TypeScript, improving LCP by 65% and accessibility score from 42 to 98
+- Designed RESTful API gateway with rate limiting, auth (OAuth2/OIDC), and request validation serving 500K+ daily active users
+- Implemented CI/CD pipelines with GitLab CI, Terraform, and ArgoCD for blue-green deployments across 4 environments
+- Collaborated with product and design to define component design system adopted company-wide
+
+### Software Engineer | TechStart Sp. z o.o. (Krakow, onsite)
+**Jun 2016 – Feb 2019** | JavaScript (ES6+), React, Node.js, Express, MongoDB, Redis
+
+- Built real-time collaboration features (operational transforms) for document editor serving 10K+ concurrent users
+- Developed automated testing infrastructure (Jest, Cypress, Percy) achieving 85% code coverage
+- Optimized database queries and indexing, reducing API p95 latency from 800ms to 120ms
+
+---
 
 ## Education
 
-### B.S. in Computer Science — State University
-- **Dates:** 2014 – 2018
+**Master of Science in Computer Science** | Jagiellonian University, Krakow, Poland
+**2014 – 2016** | Thesis: "Distributed Consensus in Byzantine Environments"
+
+**Bachelor of Science in Computer Science** | Jagiellonian University, Krakow, Poland
+**2011 – 2014**
+
+---
+
+## Skills
+
+**Languages:** TypeScript (expert), JavaScript (expert), Python (proficient), Go (intermediate), SQL (expert), Rust (learning)
+**Frontend:** React 18+, Next.js, Redux Toolkit, React Query, Vite, Storybook, Tailwind CSS, CSS Modules, Web Components
+**Backend:** Node.js 20+, Express, Fastify, tRPC, GraphQL (Apollo, Yoga), REST, gRPC, WebSockets
+**Databases:** PostgreSQL (expert), Redis, MongoDB, SQLite, TimescaleDB, vector databases (pgvector)
+**Cloud & DevOps:** AWS (ECS, Lambda, RDS, S3, CloudFront), GCP (Cloud Run, Cloud SQL), Docker, Kubernetes (EKS, GKE), Terraform, GitLab CI/GitHub Actions, ArgoCD
+**Testing:** Vitest, Jest, React Testing Library, Cypress, Playwright, Pact, k6
+**Architecture:** Micro-frontends, Microservices, Event-driven (Kafka, RabbitMQ), CQRS, Event Sourcing, Domain-Driven Design
+**Other:** Git, Linux, CI/CD, Observability (Datadog, Prometheus, Grafana, OpenTelemetry), Security (OWASP, JWT, mTLS)
+
+---
+
+## Projects
+
+**Open Source: typst-resume** | TypeScript, Typst, Node.js
+CLI tool to generate ATS-friendly PDF resumes from structured JSON using Typst. 500+ stars on GitHub.
+
+**Side Project: devdeck.io** | React, Node.js, PostgreSQL, AWS
+Developer portfolio platform with real-time collaboration. 2K+ registered users.
+
+---
+
+## Languages
+
+**English:** Fluent (C1) — daily professional use since 2018
+**Polish:** Native
+**German:** Basic (A2)

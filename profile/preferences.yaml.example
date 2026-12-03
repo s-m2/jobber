@@ -1,79 +1,80 @@
-# Copy to profile/preferences.yaml (gitignored) and customize
+# Jobber Preferences Configuration
+# Copy to profile/preferences.yaml and customize
 
-candidate:
-  fullName: "Your Name"
-  email: "jobs@yourdomain.com"          # Dedicated Mail-in-a-Box agent address
-  phone: "+48 XXX XXX XXX"
-  location:
-    city: "Krakow"
-    country: "Poland"
-    timezone: "Europe/Warsaw"
-    willingToOverlapUsHours: true
-  citizenship:
-    usCitizen: true
-    requiresUsSponsorship: false
-    polishJdgB2bReady: true
-  languages:
-    english: "native"
-    polish: "none"
+# Personal identity
+identity:
+  fullName: "Jan Kowalski"
+  email: "jan.kowalski@example.com"
+  phone: "+48 123 456 789"
+  location: "Krakow, Poland"
+  timezone: "Europe/Warsaw"
+  citizenship: ["US", "Poland"]
+  workAuthorization:
+    us: ["1099", "C2C", "B2B", "EOR"]
+    eu: ["B2B", "UoP"]
 
+# Tracks configuration
 tracks:
   us_remote:
     enabled: true
-    targetTitles:
-      - "Senior Software Engineer"
-      - "Staff Software Engineer"
-      - "Backend Engineer"
-      - "Full Stack Engineer"
-    acceptedContracts:
-      - "1099"
-      - "c2c"
-      - "b2b"
-      - "eor"
-      - "w2_international_remote"
-    minCompensationUsd: 120000
-    dealbreakers:
-      - "security clearance"
-      - "ts/sci"
-      - "itar"
-      - "must reside in the united states"
-      - "us residency required"
-
+    minScore: 70
+    contractTypes: ["b2b", "1099", "c2c", "eor"]
+    excludeKeywords: ["security clearance", "ITAR", "EAR", "must reside in", "US citizen required onsite"]
   pl_eu_english:
     enabled: true
-    targetTitles:
-      - "Senior Software Engineer"
-      - "Senior Backend Engineer"
-      - "Senior Full Stack Engineer"
-      - "Staff Engineer"
-    locations:
-      - "Krakow"
-      - "Remote"
-    acceptedContracts:
-      - "b2b"
-    allowUopAsBorderline: false
-    minRatePlnMonthlyNet: 22000
-    dealbreakers:
-      - "fluent polish"
-      - "polish language required"
-      - "język polski"
+    minScore: 65
+    contractTypes: ["b2b", "uop"]
+    excludeKeywords: ["fluent polish", "polish required", "język polski"]
 
-autonomy:
-  dryRunDefault: true                   # Flip to false per adapter once verified
-  autoApplyMinScore: 75
-  reviewMinScore: 60
+# Application safety
+safety:
   maxApplicationsPerDay: 10
   companyCooldownDays: 30
+  autoApplyMinScore: 75
+  reviewMinScore: 60
+  dryRun: true
 
+# LLM Models
 llm:
-  provider: "openrouter"
-  baseUrl: "https://openrouter.ai/api/v1"
-  fastModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
-  smartModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
+  fastModel: "openrouter/auto"
+  smartModel: "openrouter/auto"
+  maxTokens: 4096
+  temperature: 0.1
 
-screeningDefaults:
-  "Are you legally authorized to work in the United States?": "Yes (US Citizen)"
-  "Will you now or in the future require sponsorship for employment visa status in the US?": "No"
-  "Where are you currently located?": "Krakow, Poland (US Citizen; available for US timezone overlap)"
-  "Preferred contract type": "B2B (Polish JDG) / 1099 / C2C / EOR"
-  "Notice period": "Immediate / 2 weeks"
+# Resume tailoring
+tailoring:
+  maxBulletsPerRole: 5
+  emphasizeSkills: ["TypeScript", "React", "Node.js", "PostgreSQL", "AWS", "Docker", "Kubernetes"]
+  deemphasizeSkills: ["jQuery", "Backbone", "CoffeeScript"]
+
+# Q&A memory for common application questions
+qaMemory:
+  - question: "years of experience"
+    answer: "8+ years of professional software engineering experience"
+  - question: "visa sponsorship"
+    answer: "No visa sponsorship needed. Authorized to work in US via 1099/C2C/B2B and in EU via Polish B2B (JDG)."
+  - question: "salary expectations"
+    answer: "$150,000 - $200,000 USD (B2B/1099/C2C) or 180,000 - 240,000 PLN (B2B/JDG)"
+  - question: "notice period"
+    answer: "Immediate availability"
+
+# Source enablement
+sources:
+  justjoin: true
+  nofluffjobs: true
+  greenhouse: true
+  lever: true
+  ashby: true
+  hn_hiring: true
+  remotive: true
+  weworkremotely: true
+  himalayas: true
+  dice: true
+  linkedin: false
+  indeed: false
+
+# Browser automation
+browser:
+  headless: true
+  timeout: 30000
+  userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
