@@ -65,80 +65,70 @@ function formatMonthYear(dateStr: string): string {
   return dateStr;
 }
 
-function escapeTypst(str: string): string {
-  // Escape Typst special characters
+function escapeTypstString(str: string): string {
   return str
     .replace(/\\/g, '\\\\')
     .replace(/"/g, '\\"')
-    .replace(/#/g, '\\#')
-    .replace(/\$/g, '\\$')
-    .replace(/%/g, '\\%')
-    .replace(/_/g, '\\_')
-    .replace(/~/g, '\\~')
-    .replace(/\^/g, '\\^')
-    .replace(/@/g, '\\@')
-    .replace(/`/g, '\\`')
-    .replace(/\[/g, '\\[')
-    .replace(/\]/g, '\\]')
-    .replace(/\{/g, '\\{')
-    .replace(/\}/g, '\\}');
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t');
 }
 
 function transformForTypst(resume: TailoredResume) {
   return {
     contact: {
-      fullName: escapeTypst(resume.contact.fullName),
-      headline: resume.contact.headline ? escapeTypst(resume.contact.headline) : 'none',
-      location: escapeTypst(resume.contact.location),
-      phone: resume.contact.phone ? escapeTypst(resume.contact.phone) : 'none',
-      email: escapeTypst(resume.contact.email),
-      linkedin: resume.contact.linkedin ? escapeTypst(resume.contact.linkedin) : 'none',
-      github: resume.contact.github ? escapeTypst(resume.contact.github) : 'none',
-      citizenship: resume.contact.citizenship.map(escapeTypst),
+      fullName: resume.contact.fullName,
+      headline: resume.contact.headline ?? null,
+      location: resume.contact.location,
+      phone: resume.contact.phone ?? null,
+      email: resume.contact.email,
+      linkedin: resume.contact.linkedin ?? null,
+      github: resume.contact.github ?? null,
+      citizenship: resume.contact.citizenship,
       workAuthorization: {
-        us: resume.contact.workAuthorization.us.map(escapeTypst),
-        eu: resume.contact.workAuthorization.eu.map(escapeTypst),
+        us: resume.contact.workAuthorization.us,
+        eu: resume.contact.workAuthorization.eu,
       },
     },
-    summary: escapeTypst(resume.summary),
+    summary: resume.summary,
     experience: resume.experience.map((exp) => ({
-      title: escapeTypst(exp.title),
-      company: escapeTypst(exp.company),
-      companyLocation: exp.companyLocation ? escapeTypst(exp.companyLocation) : 'none',
-      startDate: escapeTypst(exp.startDate),
-      endDate: exp.endDate ? escapeTypst(exp.endDate) : 'none',
+      title: exp.title,
+      company: exp.company,
+      companyLocation: exp.companyLocation ?? null,
+      startDate: exp.startDate,
+      endDate: exp.endDate ?? null,
       isCurrent: exp.isCurrent,
-      bullets: exp.bullets.map(escapeTypst),
-      technologies: exp.technologies.map(escapeTypst),
+      bullets: exp.bullets,
+      technologies: exp.technologies,
     })),
     education: resume.education.map((edu) => ({
-      degree: escapeTypst(edu.degree),
-      institution: escapeTypst(edu.institution),
-      location: edu.location ? escapeTypst(edu.location) : 'none',
-      startDate: escapeTypst(edu.startDate),
-      endDate: edu.endDate ? escapeTypst(edu.endDate) : 'none',
-      thesis: edu.thesis ? escapeTypst(edu.thesis) : 'none',
+      degree: edu.degree,
+      institution: edu.institution,
+      location: edu.location ?? null,
+      startDate: edu.startDate,
+      endDate: edu.endDate ?? null,
+      thesis: edu.thesis ?? null,
     })),
     skills: {
-      languages: resume.skills.languages.map(escapeTypst),
-      frontend: resume.skills.frontend.map(escapeTypst),
-      backend: resume.skills.backend.map(escapeTypst),
-      databases: resume.skills.databases.map(escapeTypst),
-      cloudDevOps: resume.skills.cloudDevOps.map(escapeTypst),
-      testing: resume.skills.testing.map(escapeTypst),
-      architecture: resume.skills.architecture.map(escapeTypst),
-      other: resume.skills.other.map(escapeTypst),
+      languages: resume.skills.languages,
+      frontend: resume.skills.frontend,
+      backend: resume.skills.backend,
+      databases: resume.skills.databases,
+      cloudDevOps: resume.skills.cloudDevOps,
+      testing: resume.skills.testing,
+      architecture: resume.skills.architecture,
+      other: resume.skills.other,
     },
     projects: resume.projects.map((proj) => ({
-      name: escapeTypst(proj.name),
-      description: proj.description ? escapeTypst(proj.description) : 'none',
-      technologies: proj.technologies.map(escapeTypst),
-      url: proj.url ? escapeTypst(proj.url) : 'none',
+      name: proj.name,
+      description: proj.description ?? null,
+      technologies: proj.technologies,
+      url: proj.url ?? null,
     })),
     languages: resume.languages.map((lang) => ({
-      language: escapeTypst(lang.language),
-      proficiency: escapeTypst(lang.proficiency),
-      details: lang.details ? escapeTypst(lang.details) : 'none',
+      language: lang.language,
+      proficiency: lang.proficiency,
+      details: lang.details ?? null,
     })),
   };
 }
@@ -152,13 +142,14 @@ function toTypstValue(value: unknown): string {
     return 'none';
   }
   if (typeof value === 'string') {
-    return `"${value.replace(/"/g, '\\"')}"`;
+    return `"${escapeTypstString(value)}"`;
   }
   if (typeof value === 'number' || typeof value === 'boolean') {
     return String(value);
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return '()';
+    if (value.length === 1) return `(${toTypstValue(value[0])},)`;
     return `(${value.map(toTypstValue).join(', ')})`;
   }
   if (typeof value === 'object') {
@@ -170,14 +161,16 @@ function toTypstValue(value: unknown): string {
 }
 
 function renderTypstTemplate(data: ReturnType<typeof transformForTypst>): string {
-  // Read the base template
   const templateContent = readFileSync(TEMPLATE_PATH, 'utf-8');
-  
-  // Convert data to Typst dictionary syntax
   const typstData = toTypstValue(data);
-  const dataInjection = `#let resume-data = ${typstData}\n\n`;
-  
-  return dataInjection + templateContent;
+  const dataInjection = `#let resume-data = ${typstData}`;
+
+  const markerRegex = /\/\/ __RESUME_DATA_START__[\s\S]*?\/\/ __RESUME_DATA_END__/;
+  if (markerRegex.test(templateContent)) {
+    return templateContent.replace(markerRegex, dataInjection);
+  }
+
+  return `${dataInjection}\n\n${templateContent}`;
 }
 
 // ============================================================================

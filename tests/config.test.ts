@@ -214,7 +214,7 @@ SMART_MODEL=gpt-4o
       expect(config.env.OPENROUTER_API_KEY).toBe('test-api-key-123');
       expect(config.env.FAST_MODEL).toBe('gpt-4o-mini');
       expect(config.env.SMART_MODEL).toBe('gpt-4o');
-      expect(config.preferences.identity.fullName).toBe('Jan Kowalski');
+      expect(config.preferences.identity.fullName).toBe('Your Name');
       expect(config.preferences.tracks.us_remote.enabled).toBe(true);
       expect(config.preferences.safety.dryRun).toBe(true);
     });

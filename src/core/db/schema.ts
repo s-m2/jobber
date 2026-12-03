@@ -71,7 +71,7 @@ export const jobs = sqliteTable('jobs', {
   discoveredAt: integer('discovered_at').notNull(),
 }, (table) => ({
   dedupHashUnique: uniqueIndex('jobs_dedup_hash_unique').on(table.dedupHash),
-  companyNormalizedIdx: uniqueIndex('jobs_company_normalized_idx').on(table.companyNormalized),
+  companyNormalizedIdx: index('jobs_company_normalized_idx').on(table.companyNormalized),
 }));
 
 export type Job = typeof jobs.$inferSelect;

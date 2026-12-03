@@ -49,14 +49,15 @@ const IdentitySchema = z.object({
   timezone: z.string().optional().default('Europe/Warsaw'),
   citizenship: z.array(z.string()).optional().default(['US', 'Poland']),
   workAuthorization: z.object({
-    us: z.array(z.string()).optional().default(['1099', 'C2C', 'B2C', 'EOR']),
+    us: z.array(z.string()).optional().default(['1099', 'C2C', 'B2B', 'EOR']),
     eu: z.array(z.string()).optional().default(['B2B', 'UoP']),
-  }).optional().default({ us: ['1099', 'C2C', 'B2C', 'EOR'], eu: ['B2B', 'UoP'] }),
+  }).optional().default({ us: ['1099', 'C2C', 'B2B', 'EOR'], eu: ['B2B', 'UoP'] }),
 });
 
 const TrackConfigSchema = z.object({
   enabled: z.boolean().default(true),
   minScore: z.number().int().min(0).max(100).default(60),
+  targetTitles: z.array(z.string()).default([]),
   contractTypes: z.array(z.string()).default([]),
   excludeKeywords: z.array(z.string()).default([]),
 });
@@ -133,6 +134,7 @@ export type Preferences = z.infer<typeof PreferencesSchema>;
 let cachedEnv: Env | null = null;
 let cachedPreferences: Preferences | null = null;
 let cachedEnvPath: string | null = null;
+let cachedPrefsPath: string | null = null;
 
 function loadEnv(envPath?: string): Env {
   const path = envPath ?? resolve(__dirname, '../../.env');
@@ -167,7 +169,7 @@ function loadEnv(envPath?: string): Env {
 
 function loadPreferences(prefsPath?: string): Preferences {
   const path = prefsPath ?? resolve(__dirname, '../../profile/preferences.yaml');
-  if (cachedPreferences && (!prefsPath || prefsPath === path)) return cachedPreferences;
+  if (cachedPreferences && cachedPrefsPath === path) return cachedPreferences;
 
   let yamlContent: string;
   try {
@@ -181,6 +183,7 @@ function loadPreferences(prefsPath?: string): Preferences {
 
   const parsed = yaml.load(yamlContent);
   cachedPreferences = PreferencesSchema.parse(parsed);
+  cachedPrefsPath = path;
   return cachedPreferences;
 }
 
@@ -205,6 +208,7 @@ export function resetConfigCache(): void {
   cachedEnv = null;
   cachedPreferences = null;
   cachedEnvPath = null;
+  cachedPrefsPath = null;
 }
 
 // ============================================================================
