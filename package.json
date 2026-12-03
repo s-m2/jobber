@@ -14,18 +14,23 @@
     "jobber": "tsx src/cli/index.ts"
   },
   "dependencies": {
-    "better-sqlite3": "^11.7.2",
+    "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.36.4",
     "js-yaml": "^4.1.0",
     "openai": "^4.76.0",
+    "ulid": "^2.3.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.12",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.10.2",
+    "drizzle-kit": "^0.28.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.2.0": true
   }
 }
