@@ -94,7 +94,7 @@ describe('Database Schema & Repositories', () => {
 
     it('should return valid next statuses', () => {
       expect(getValidNextStatuses('discovered')).toEqual(['rejected_by_filter', 'shortlisted']);
-      expect(getValidNextStatuses('shortlisted')).toEqual(['tailored']);
+      expect(getValidNextStatuses('shortlisted')).toEqual(['tailored', 'skipped', 'withdrawn']);
       expect(getValidNextStatuses('applied')).toEqual(['no_response', 'interviewing', 'rejected', 'withdrawn']);
       expect(getValidNextStatuses('offer')).toEqual([]);
     });

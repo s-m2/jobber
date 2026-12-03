@@ -78,7 +78,7 @@ CREATE TABLE `jobs` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `jobs_dedup_hash_unique` ON `jobs` (`dedup_hash`);--> statement-breakpoint
-CREATE UNIQUE INDEX `jobs_company_normalized_idx` ON `jobs` (`company_normalized`);--> statement-breakpoint
+CREATE INDEX `jobs_company_normalized_idx` ON `jobs` (`company_normalized`);--> statement-breakpoint
 CREATE TABLE `qa_memory` (
 	`id` text PRIMARY KEY NOT NULL,
 	`question_pattern` text NOT NULL,

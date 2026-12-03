@@ -67,7 +67,7 @@ class LLMClient {
     estimatedCostUsd: 0,
   };
 
-  constructor() {
+  constructor(overrides?: { fastModel?: string; smartModel?: string }) {
     const env = getEnv();
     this.client = new OpenAI({
       apiKey: env.OPENROUTER_API_KEY,
@@ -77,8 +77,8 @@ class LLMClient {
         'X-Title': 'Jobber',
       },
     });
-    this.fastModel = env.FAST_MODEL;
-    this.smartModel = env.SMART_MODEL;
+    this.fastModel = overrides?.fastModel ?? env.FAST_MODEL;
+    this.smartModel = overrides?.smartModel ?? env.SMART_MODEL;
   }
 
   getModel(tier: ModelTier): string {
@@ -143,7 +143,12 @@ class LLMClient {
 
         let parsed: unknown;
         try {
-          parsed = JSON.parse(content);
+          const cleaned = content
+            .trim()
+            .replace(/^```(?:json)?\s*\n?/i, '')
+            .replace(/\n?```\s*$/i, '')
+            .trim();
+          parsed = JSON.parse(cleaned);
         } catch (e) {
           throw new Error(`Failed to parse JSON response: ${(e as Error).message}`);
         }

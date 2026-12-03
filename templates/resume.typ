@@ -12,6 +12,7 @@
 // ============================================================================
 // Data (injected by typst-renderer.ts as Typst dictionary)
 // ============================================================================
+// __RESUME_DATA_START__
 #let resume-data = (
   contact: (
     fullName: "",
@@ -40,6 +41,7 @@
   projects: (),
   languages: (),
 )
+// __RESUME_DATA_END__
 
 // ============================================================================
 // Helper Functions
@@ -79,16 +81,22 @@
 
 #let entry-header(title, company, location, date) = {
   v(4pt)
-  text(weight: 600, size: 10.5pt)[#title]
-  if company != "" {
-    text(size: 10.5pt, fill: secondary-color)[#company]
-  }
-  if location != none and location != "" {
-    text(size: 9.5pt, fill: muted-color)[#location]
-  }
-  if date != "" {
-    align(right, text(size: 9.5pt, fill: muted-color)[#date])
-  }
+  grid(
+    columns: (1fr, auto),
+    column-gutter: 8pt,
+    [
+      #text(weight: 600, size: 10.5pt)[#title]
+      #if company != none and company != "" [
+        #text(size: 10.5pt, fill: secondary-color)[ · #company]
+      ]
+      #if location != none and location != "" [
+        #text(size: 9.5pt, fill: muted-color)[ · #location]
+      ]
+    ],
+    if date != none and date != "" {
+      align(right, text(size: 9.5pt, fill: muted-color)[#date])
+    },
+  )
   v(4pt)
 }
 
@@ -118,9 +126,9 @@
 
 #let render-projects(projects) = {
   if projects.len() == 0 { return none }
-  let content = ()
+  let content = []
   for proj in projects {
-    content += [#v(4pt) #text(weight: 600, size: 10.5pt)[#proj.name]]
+    content += [#v(4pt) #text(weight: 600, size: 10.5pt)[#proj.name]\ ]
     if proj.description != none and proj.description != "" {
       content += [#text(size: 10pt)[#proj.description] #v(2pt)]
     }
@@ -137,11 +145,11 @@
 
 #let render-languages(languages) = {
   if languages.len() == 0 { return none }
-  let content = ()
+  let content = []
   for lang in languages {
-    content += [#v(4pt) #text(weight: 600, size: 10pt)[#lang.language] + #text(size: 10pt)[: #lang.proficiency]]
+    content += [#v(4pt) #text(weight: 600, size: 10pt)[#lang.language]#text(size: 10pt)[: #lang.proficiency]]
     if lang.details != none and lang.details != "" {
-      content += [#text(size: 10pt, fill: muted-color)[ (#lang.details) ]]
+      content += [#text(size: 10pt, fill: muted-color)[ (#lang.details)]]
     }
   }
   return content

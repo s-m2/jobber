@@ -1,64 +1,91 @@
-# Jobber Preferences Configuration
-# Copy to profile/preferences.yaml and customize
+# Copy to profile/preferences.yaml (gitignored) and customize
 
-# Personal identity
 identity:
-  fullName: "Jan Kowalski"
-  email: "jan.kowalski@example.com"
-  phone: "+48 123 456 789"
+  fullName: "Your Name"
+  email: "jobs@yourdomain.com"          # Dedicated Mail-in-a-Box agent address
+  phone: "+48 XXX XXX XXX"
   location: "Krakow, Poland"
   timezone: "Europe/Warsaw"
-  citizenship: ["US", "Poland"]
+  citizenship:
+    - "US"
   workAuthorization:
-    us: ["1099", "C2C", "B2B", "EOR"]
-    eu: ["B2B", "UoP"]
+    us:
+      - "1099"
+      - "C2C"
+      - "B2B"
+      - "EOR"
+    eu:
+      - "B2B"
 
-# Tracks configuration
 tracks:
   us_remote:
     enabled: true
-    minScore: 70
-    contractTypes: ["b2b", "1099", "c2c", "eor"]
-    excludeKeywords: ["security clearance", "ITAR", "EAR", "must reside in", "US citizen required onsite"]
+    minScore: 65
+    targetTitles:
+      - "Senior Software Engineer"
+      - "Staff Software Engineer"
+      - "Backend Engineer"
+      - "Full Stack Engineer"
+    contractTypes:
+      - "1099"
+      - "c2c"
+      - "b2b"
+      - "eor"
+      - "w2"
+    excludeKeywords:
+      - "security clearance"
+      - "ts/sci"
+      - "itar"
+      - "must reside in the united states"
+      - "us residency required"
+
   pl_eu_english:
     enabled: true
     minScore: 65
-    contractTypes: ["b2b", "uop"]
-    excludeKeywords: ["fluent polish", "polish required", "język polski"]
+    targetTitles:
+      - "Senior Software Engineer"
+      - "Senior Backend Engineer"
+      - "Senior Full Stack Engineer"
+      - "Staff Engineer"
+    contractTypes:
+      - "b2b"
+    excludeKeywords:
+      - "fluent polish"
+      - "polish language required"
+      - "język polski"
 
-# Application safety
 safety:
   maxApplicationsPerDay: 10
   companyCooldownDays: 30
   autoApplyMinScore: 75
   reviewMinScore: 60
-  dryRun: true
+  dryRun: true                          # Flip to false per adapter once verified
 
-# LLM Models
 llm:
-  fastModel: "openrouter/auto"
-  smartModel: "openrouter/auto"
+  fastModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
+  smartModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
   maxTokens: 4096
   temperature: 0.1
 
-# Resume tailoring
 tailoring:
   maxBulletsPerRole: 5
-  emphasizeSkills: ["TypeScript", "React", "Node.js", "PostgreSQL", "AWS", "Docker", "Kubernetes"]
-  deemphasizeSkills: ["jQuery", "Backbone", "CoffeeScript"]
+  emphasizeSkills:
+    - "TypeScript"
+    - "Node.js"
+  deemphasizeSkills: []
 
-# Q&A memory for common application questions
 qaMemory:
-  - question: "years of experience"
-    answer: "8+ years of professional software engineering experience"
-  - question: "visa sponsorship"
-    answer: "No visa sponsorship needed. Authorized to work in US via 1099/C2C/B2B and in EU via Polish B2B (JDG)."
-  - question: "salary expectations"
-    answer: "$150,000 - $200,000 USD (B2B/1099/C2C) or 180,000 - 240,000 PLN (B2B/JDG)"
-  - question: "notice period"
-    answer: "Immediate availability"
+  - question: "Are you legally authorized to work in the United States?"
+    answer: "Yes (US Citizen)"
+  - question: "Will you now or in the future require sponsorship for employment visa status in the US?"
+    answer: "No"
+  - question: "Where are you currently located?"
+    answer: "Krakow, Poland (US Citizen; available for US timezone overlap)"
+  - question: "Preferred contract type"
+    answer: "B2B (Polish JDG) / 1099 / C2C / EOR"
+  - question: "Notice period"
+    answer: "Immediate / 2 weeks"
 
-# Source enablement
 sources:
   justjoin: true
   nofluffjobs: true
@@ -73,7 +100,6 @@ sources:
   linkedin: false
   indeed: false
 
-# Browser automation
 browser:
   headless: true
   timeout: 30000
