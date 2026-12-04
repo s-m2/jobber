@@ -280,3 +280,6 @@ export const schema = {
 };
 
 export type Schema = typeof schema;
+
+// Re-export jobs table for convenience
+export { jobs as jobsTable };
