@@ -2,7 +2,7 @@
 import { Command } from 'commander';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createWorkspaceContext, discoverWorkspaces, type WorkspaceContext } from '../core/workspace.js';
+import { createWorkspaceContext, discoverWorkspaces, type WorkspaceContext, WorkspaceManager } from '../core/workspace.js';
 import { runDiscovery, discoveryRegistry } from '../discovery/registry.js';
 import { createScorer, deterministicScore, type ScoringResult } from '../matching/scorer.js';
 import { checkEligibility, type EligibilityResult } from '../matching/eligibility.js';
@@ -17,6 +17,7 @@ import { type Job, type Evaluation, type Application, type NewApplication, type 
 import { jobs, evaluations } from '../core/db/schema.js';
 import { eq, isNull, and } from 'drizzle-orm';
 import { mkdirSync } from 'node:fs';
+import { serve } from '../server/index.js';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '../..');
@@ -675,6 +676,25 @@ program
     const ctx = createWorkspaceContext(program.opts().workspace);
     await cmdStatus(ctx);
     ctx.close();
+  });
+
+// Serve command (global, serves all workspaces)
+program
+  .command('serve')
+  .description('Start the local backend REST API server and web dashboard')
+  .option('-p, --port <number>', 'Port to listen on', '3456')
+  .option('-H, --host <host>', 'Host to bind to', '0.0.0.0')
+  .option('--demo', 'Enable demo mode with example workspaces (seeds sample data)')
+  .action(async (options) => {
+    console.log('🚀 Starting Jobber server...');
+    if (options.demo) {
+      console.log('🎭 Demo mode: enabling example workspaces');
+    }
+    await serve({
+      port: parseInt(options.port, 10),
+      host: options.host,
+      demo: options.demo,
+    });
   });
 
 // Parse and handle errors
