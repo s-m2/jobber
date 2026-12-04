@@ -1,0 +1,67 @@
+{
+  "hits": [
+    {
+      "objectID": "42891235",
+      "author": "stripe_hiring",
+      "created_at": "2026-01-01T12:30:00.000Z",
+      "title": "Stripe | Senior Backend Engineer | Remote Global | B2B/1099/C2C/EOR",
+      "url": "https://boards.greenhouse.io/stripe/jobs/4123456",
+      "text": "Stripe | Senior Backend Engineer | Remote Global | B2B/1099/C2C/EOR\n\nWe're looking for a Senior Backend Engineer to join our team. This is a fully remote position open to candidates worldwide.\n\nWe hire via B2B, 1099, C2C, and EOR (Deel/Remote/Oyster). Competitive compensation including equity.\n\nApply: https://boards.greenhouse.io/stripe/jobs/4123456",
+      "children": [],
+      "story_id": 42891234,
+      "parent_id": 42891234
+    },
+    {
+      "objectID": "42891236",
+      "author": "vercel_hiring",
+      "created_at": "2026-01-01T13:00:00.000Z",
+      "title": "Vercel | Staff Frontend Engineer | Remote US | W2/B2B",
+      "url": "https://jobs.lever.co/vercel/abc123",
+      "text": "Vercel | Staff Frontend Engineer | Remote US | W2/B2B\n\nVercel is hiring a Staff Frontend Engineer. Remote work from anywhere in the US.\n\nFull-time W2 position with benefits. Also open to B2B contractors.\n\nApply: https://jobs.lever.co/vercel/abc123",
+      "children": [],
+      "story_id": 42891234,
+      "parent_id": 42891234
+    },
+    {
+      "objectID": "42891237",
+      "author": "openai_hiring",
+      "created_at": "2026-01-01T13:30:00.000Z",
+      "title": "OpenAI | ML Platform Engineer | Remote Global | EOR/B2B",
+      "url": "https://jobs.ashbyhq.com/openai/xyz789",
+      "text": "OpenAI | ML Platform Engineer | Remote Global | EOR/B2B\n\nOpenAI seeks an ML Platform Engineer. Fully remote, global hiring.\n\nWe sponsor EOR and hire via B2B contracts internationally.\n\nApply: https://jobs.ashbyhq.com/openai/xyz789",
+      "children": [],
+      "story_id": 42891234,
+      "parent_id": 42891234
+    },
+    {
+      "objectID": "42891238",
+      "author": "notion_hiring",
+      "created_at": "2026-01-01T14:00:00.000Z",
+      "title": "Notion | DevOps Engineer | Onsite SF | W2 only",
+      "url": "https://boards.greenhouse.io/notion/jobs/999999",
+      "text": "Notion | DevOps Engineer | Onsite SF | W2 only\n\nNotion is hiring a DevOps Engineer for our San Francisco office.\n\nOnsite required 4 days/week. W2 only.\n\nApply: https://boards.greenhouse.io/notion/jobs/999999",
+      "children": [],
+      "story_id": 42891234,
+      "parent_id": 42891234
+    },
+    {
+      "objectID": "42891239",
+      "author": "random_company",
+      "created_at": "2026-01-01T14:30:00.000Z",
+      "title": "Random Corp | Marketing Manager | Remote US",
+      "url": "https://randomcorp.com/jobs/123",
+      "text": "Random Corp | Marketing Manager | Remote US\n\nWe're looking for a Marketing Manager. Remote work from US.\n\nFull-time position.\n\nApply: https://randomcorp.com/jobs/123",
+      "children": [],
+      "story_id": 42891234,
+      "parent_id": 42891234
+    }
+  ],
+  "nbHits": 5,
+  "page": 0,
+  "nbPages": 1,
+  "hitsPerPage": 1000,
+  "exhaustiveNbHits": true,
+  "query": "",
+  "params": "query=&tags=story_42891234&hitsPerPage=1000&page=0",
+  "processingTimeMS": 128
+}

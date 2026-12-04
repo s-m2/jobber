@@ -1,0 +1,54 @@
+{
+  "results": [
+    {
+      "url": "https://boards.greenhouse.io/stripe/jobs/4123456",
+      "title": "Senior Software Engineer - Backend (Remote)",
+      "content": "Stripe is looking for a Senior Backend Engineer to join our team. This is a remote position open to candidates anywhere in the world. We offer competitive compensation including equity. Contract types: B2B, 1099, C2C, EOR available.",
+      "engine": "google",
+      "parsed_url": ["https", "boards.greenhouse.io", "/stripe/jobs/4123456"],
+      "template": "default",
+      "engines": ["google"],
+      "positions": [1],
+      "score": 0.95
+    },
+    {
+      "url": "https://jobs.lever.co/vercel/abc123-def456",
+      "title": "Staff Frontend Engineer (Remote, US)",
+      "content": "Vercel is hiring a Staff Frontend Engineer. Remote work from anywhere in the US. Full-time W2 position with benefits. Also open to B2B contractors.",
+      "engine": "bing",
+      "parsed_url": ["https", "jobs.lever.co", "/vercel/abc123-def456"],
+      "template": "default",
+      "engines": ["bing"],
+      "positions": [2],
+      "score": 0.88
+    },
+    {
+      "url": "https://jobs.ashbyhq.com/openai/xyz789",
+      "title": "Staff Software Engineer - Remote Global",
+      "content": "OpenAI seeks a Staff Software Engineer. Fully remote, global hiring. We sponsor EOR and hire via B2B contracts internationally.",
+      "engine": "google",
+      "parsed_url": ["https", "jobs.ashbyhq.com", "/openai/xyz789"],
+      "template": "default",
+      "engines": ["google"],
+      "positions": [3],
+      "score": 0.92
+    },
+    {
+      "url": "https://boards.greenhouse.io/notion/jobs/999999",
+      "title": "Senior DevOps Engineer (Onsite, SF)",
+      "content": "Notion is hiring a DevOps Engineer for our San Francisco office. Onsite required 4 days/week. W2 only.",
+      "engine": "duckduckgo",
+      "parsed_url": ["https", "boards.greenhouse.io", "/notion/jobs/999999"],
+      "template": "default",
+      "engines": ["duckduckgo"],
+      "positions": [4],
+      "score": 0.65
+    }
+  ],
+  "query": "\"Senior Software Engineer\" site:boards.greenhouse.io (remote OR distributed OR anywhere OR worldwide OR global OR 1099 OR c2c OR b2b OR eor)",
+  "number_of_results": 4,
+  "suggestions": [],
+  "corrections": [],
+  "answers": [],
+  "infoboxes": []
+}

@@ -1,0 +1,23 @@
+{
+  "hits": [
+    {
+      "objectID": "42891234",
+      "author": "whoishiring",
+      "created_at": "2026-01-01T12:00:00.000Z",
+      "title": "Ask HN: Who is hiring? (January 2026)",
+      "url": null,
+      "text": null,
+      "children": [],
+      "story_id": 42891234,
+      "parent_id": null
+    }
+  ],
+  "nbHits": 1,
+  "page": 0,
+  "nbPages": 1,
+  "hitsPerPage": 10,
+  "exhaustiveNbHits": true,
+  "query": "who is hiring",
+  "params": "query=who+is+hiring&tags=author_whoishiring%2Cstory&hitsPerPage=10&page=0",
+  "processingTimeMS": 42
+}
