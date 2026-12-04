@@ -1,0 +1,94 @@
+# Copy workspaces/example-eu/ -> workspaces/eu/ (gitignored) and customize
+
+workspace:
+  name: "EU / English B2B"
+  region: "eu"
+  w2Policy: "ignore"
+
+identity:
+  fullName: "Alex Rivera"
+  email: "alex.eu@example.com"          # Dedicated agent mailbox for EU applications
+  phone: "+48 500 000 000"
+  location: "Europe (CET/CEST)"
+  timezone: "Europe/Warsaw"
+  citizenship:
+    - "US"
+  workAuthorization:
+    us: []
+    eu:
+      - "B2B"
+
+tracks:
+  us_remote:
+    enabled: false
+    minScore: 100
+    targetTitles: []
+    contractTypes: []
+    excludeKeywords: []
+
+  pl_eu_english:
+    enabled: true
+    minScore: 65
+    targetTitles:
+      - "Senior Software Engineer"
+      - "Senior Backend Engineer"
+      - "Senior Full Stack Engineer"
+      - "Staff Engineer"
+    contractTypes:
+      - "b2b"
+    excludeKeywords:
+      - "fluent polish"
+      - "polish language required"
+      - "język polski"
+
+safety:
+  maxApplicationsPerDay: 10
+  companyCooldownDays: 30
+  autoApplyMinScore: 75
+  reviewMinScore: 60
+  dryRun: true
+
+llm:
+  fastModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
+  smartModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
+  maxTokens: 4096
+  temperature: 0.1
+
+tailoring:
+  maxBulletsPerRole: 5
+  emphasizeSkills:
+    - "TypeScript"
+    - "Node.js"
+  deemphasizeSkills: []
+
+qaMemory:
+  - question: "Preferred contract type"
+    answer: "B2B"
+  - question: "Working language"
+    answer: "English (Native)"
+  - question: "Notice period"
+    answer: "2 weeks"
+
+sources:
+  justjoin: true
+  nofluffjobs: true
+  greenhouse: false
+  lever: false
+  ashby: false
+  hn_hiring: false
+  remotive: false
+  weworkremotely: false
+  himalayas: false
+  dice: false
+  linkedin: false
+  indeed: false
+
+browser:
+  headless: true
+  timeout: 30000
+  userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
+
+imap:
+  hostEnv: "IMAP_EU_HOST"
+  userEnv: "IMAP_EU_USER"
+  passwordEnv: "IMAP_EU_PASSWORD"

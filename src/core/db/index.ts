@@ -11,6 +11,38 @@ const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 let dbInstance: ReturnType<typeof drizzle> | null = null;
 let sqliteInstance: Database.Database | null = null;
 
+export interface DbHandle {
+  db: ReturnType<typeof drizzle<typeof schema>>;
+  sqlite: Database.Database;
+  close: () => void;
+}
+
+/**
+ * Open an isolated SQLite database connection (non-singleton).
+ * Used by WorkspaceContext so multiple workspaces can be served concurrently.
+ */
+export function openDb(dbPath: string): DbHandle {
+  const dir = resolve(dbPath, '..');
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true });
+  }
+
+  const sqlite = new Database(dbPath);
+  sqlite.pragma('journal_mode = WAL');
+  sqlite.pragma('foreign_keys = ON');
+  sqlite.pragma('synchronous = NORMAL');
+  sqlite.pragma('cache_size = -32768');
+
+  const db = drizzle(sqlite, { schema });
+  return {
+    db,
+    sqlite,
+    close: () => {
+      sqlite.close();
+    },
+  };
+}
+
 /**
  * Initialize the SQLite database connection with WAL mode and foreign keys enabled.
  * @param dbPath Optional custom database path (for testing)
@@ -22,24 +54,13 @@ export function getDb(dbPath?: string): ReturnType<typeof drizzle> {
   const env = getEnv();
   const path = dbPath ?? resolve(__dirname, '../../../', env.DATABASE_PATH);
 
-  // Ensure directory exists
-  const dir = resolve(path, '..');
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
+  if (sqliteInstance) {
+    sqliteInstance.close();
   }
 
-  const sqlite = new Database(path);
-  sqliteInstance = sqlite;
-
-  // Enable WAL mode for better concurrency
-  sqlite.pragma('journal_mode = WAL');
-  // Enable foreign key constraints
-  sqlite.pragma('foreign_keys = ON');
-  // Optimize for performance
-  sqlite.pragma('synchronous = NORMAL');
-  sqlite.pragma('cache_size = -32768'); // 32MB cache
-
-  dbInstance = drizzle(sqlite, { schema });
+  const handle = openDb(path);
+  sqliteInstance = handle.sqlite;
+  dbInstance = handle.db;
   return dbInstance;
 }
 

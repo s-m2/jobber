@@ -1,0 +1,106 @@
+# Copy workspaces/example-us/ -> workspaces/us/ (gitignored) and customize
+
+workspace:
+  name: "US Remote"
+  region: "us"
+  w2Policy: "permissive"                # permissive | strict | ignore
+
+identity:
+  fullName: "Alex Rivera"
+  email: "alex.us@example.com"          # Dedicated agent mailbox for US applications
+  phone: "+1 (555) 010-2000"
+  location: "Remote (US Timezone Overlap)"
+  timezone: "America/New_York"
+  citizenship:
+    - "US"
+  workAuthorization:
+    us:
+      - "1099"
+      - "C2C"
+      - "B2B"
+      - "EOR"
+      - "W2"
+    eu: []
+
+tracks:
+  us_remote:
+    enabled: true
+    minScore: 65
+    targetTitles:
+      - "Senior Software Engineer"
+      - "Staff Software Engineer"
+      - "Backend Engineer"
+      - "Full Stack Engineer"
+    contractTypes:
+      - "1099"
+      - "c2c"
+      - "b2b"
+      - "eor"
+      - "w2"
+    excludeKeywords:
+      - "security clearance"
+      - "ts/sci"
+      - "itar"
+      - "must reside in the united states"
+      - "us residency required"
+
+  pl_eu_english:
+    enabled: false
+    minScore: 100
+    targetTitles: []
+    contractTypes: []
+    excludeKeywords: []
+
+safety:
+  maxApplicationsPerDay: 10
+  companyCooldownDays: 30
+  autoApplyMinScore: 75
+  reviewMinScore: 60
+  dryRun: true
+
+llm:
+  fastModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
+  smartModel: "nvidia/nemotron-3-ultra-550b-a55b:free"
+  maxTokens: 4096
+  temperature: 0.1
+
+tailoring:
+  maxBulletsPerRole: 5
+  emphasizeSkills:
+    - "TypeScript"
+    - "Node.js"
+  deemphasizeSkills: []
+
+qaMemory:
+  - question: "Are you legally authorized to work in the United States?"
+    answer: "Yes"
+  - question: "Will you now or in the future require sponsorship for employment visa status?"
+    answer: "No"
+  - question: "Preferred engagement type"
+    answer: "1099 / C2C / B2B / EOR / Remote W2"
+  - question: "Notice period"
+    answer: "2 weeks"
+
+sources:
+  justjoin: false
+  nofluffjobs: false
+  greenhouse: true
+  lever: true
+  ashby: true
+  hn_hiring: true
+  remotive: true
+  weworkremotely: true
+  himalayas: true
+  dice: true
+  linkedin: false
+  indeed: false
+
+browser:
+  headless: true
+  timeout: 30000
+  userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
+
+imap:
+  hostEnv: "IMAP_US_HOST"
+  userEnv: "IMAP_US_USER"
+  passwordEnv: "IMAP_US_PASSWORD"

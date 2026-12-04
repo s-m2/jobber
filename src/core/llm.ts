@@ -56,7 +56,7 @@ const MODEL_PRICING: Record<string, { input: number; output: number }> = {
 // LLM Client
 // ============================================================================
 
-class LLMClient {
+export class LLMClient {
   private client: OpenAI;
   private fastModel: string;
   private smartModel: string;
@@ -212,6 +212,10 @@ class LLMClient {
       estimatedCostUsd: 0,
     };
   }
+}
+
+export function createLLMClient(overrides?: { fastModel?: string; smartModel?: string }): LLMClient {
+  return new LLMClient(overrides);
 }
 
 // Singleton instance
