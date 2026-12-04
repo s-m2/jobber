@@ -4,6 +4,8 @@ import { WorkspaceManager, discoverWorkspaces, createWorkspaceContext } from '..
 import { createRepositories } from '../../core/db/repositories.js';
 import { jobs as jobsTable, evaluations, applications, runs } from '../../core/db/schema.js';
 import { eq, sql, and, isNull } from 'drizzle-orm';
+import { createReadStream } from 'node:fs';
+import { extname } from 'node:path';
 
 const WorkspaceQuerySchema = z.object({
   track: z.enum(['us_remote', 'pl_eu_english']).optional(),
@@ -26,7 +28,23 @@ const ApplicationPatchSchema = z.object({
   notes: z.string().optional(),
 });
 
-export async function registerWorkspaceRoutes(app: FastifyInstance) {
+function getContentType(filename: string): string {
+  const ext = extname(filename).toLowerCase();
+  switch (ext) {
+    case '.pdf':
+      return 'application/pdf';
+    case '.md':
+      return 'text/markdown; charset=utf-8';
+    case '.png':
+      return 'image/png';
+    case '.json':
+      return 'application/json';
+    default:
+      return 'application/octet-stream';
+  }
+}
+
+export async function registerWorkspaceRoutes(app: FastifyInstance, opts?: { demo?: boolean }) {
   const manager = new WorkspaceManager({ includeExamples: true });
 
   // GET /api/workspaces - List workspaces with aggregate funnel stats
@@ -335,8 +353,10 @@ export async function registerWorkspaceRoutes(app: FastifyInstance) {
         return { error: 'Artifact not found' };
       }
 
-      // Serve file
-      return reply.sendFile(requestedPath);
+      // Serve file via createReadStream with explicit Content-Type
+      const contentType = getContentType(filename);
+      const stream = createReadStream(requestedPath);
+      return reply.type(contentType).send(stream);
     } catch (error) {
       reply.code(404);
       return { error: 'Workspace not found', details: error instanceof Error ? error.message : 'Unknown error' };
@@ -406,7 +426,7 @@ export async function registerWorkspaceRoutes(app: FastifyInstance) {
   // GET /api/metrics/public - Anonymized cross-workspace experiment stats
   app.get('/api/metrics/public', async (request, reply) => {
     try {
-      const workspaces = discoverWorkspaces({ includeExamples: false });
+      const workspaces = discoverWorkspaces({ includeExamples: Boolean(opts?.demo) });
 
       if (workspaces.length === 0) {
         return {
