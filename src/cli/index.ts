@@ -11,11 +11,12 @@ import { tailorResume, type TailoredResume, type JobDescription } from '../tailo
 import { verifyTailoredResume, quickVerifyTailoredResume, type FactCheckResult } from '../tailoring/fact-verifier.js';
 import { renderResume, type RenderResult } from '../tailoring/typst-renderer.js';
 import { generateCoverLetter, type CoverLetter } from '../tailoring/cover-letter.js';
-import { jobsRepo, evaluationsRepo, applicationsRepo, runsRepo } from '../core/db/repositories.js';
+import { jobsRepo, evaluationsRepo, applicationsRepo, runsRepo, createRepositories } from '../core/db/repositories.js';
 import { ulid } from 'ulid';
 import { type Job, type Evaluation, type Application, type NewApplication, type NewRun } from '../core/db/schema.js';
 import { jobs, evaluations } from '../core/db/schema.js';
 import { eq, isNull, and } from 'drizzle-orm';
+import { mkdirSync } from 'node:fs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '../..');
@@ -57,6 +58,13 @@ interface RunStats {
   errors?: string[];
 }
 
+interface Repos {
+  jobsRepo: typeof jobsRepo;
+  evaluationsRepo: typeof evaluationsRepo;
+  applicationsRepo: typeof applicationsRepo;
+  runsRepo: typeof runsRepo;
+}
+
 function statsToRecord(stats: RunStats): Record<string, unknown> {
   const record: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(stats)) {
@@ -68,7 +76,7 @@ function statsToRecord(stats: RunStats): Record<string, unknown> {
 }
 
 async function recordRunStart(
-  ctx: WorkspaceContext,
+  repos: Repos,
   mode: 'discover' | 'score' | 'tailor' | 'apply' | 'sync_mail' | 'full',
   dryRun: boolean
 ): Promise<string> {
@@ -82,19 +90,19 @@ async function recordRunStart(
     llmCostUsd: 0,
     error: null,
   };
-  const created = await runsRepo.create(run);
+  const created = await repos.runsRepo.create(run);
   return created.id;
 }
 
 async function recordRunFinish(
-  ctx: WorkspaceContext,
+  repos: Repos,
   runId: string,
   stats: RunStats,
   llmTokensUsed: number,
   llmCostUsd: number,
   error?: string
 ): Promise<void> {
-  await runsRepo.finish(runId, statsToRecord(stats), llmTokensUsed, llmCostUsd, error);
+  await repos.runsRepo.finish(runId, statsToRecord(stats), llmTokensUsed, llmCostUsd, error);
 }
 
 // ============================================================================
@@ -102,7 +110,8 @@ async function recordRunFinish(
 // ============================================================================
 
 async function cmdDiscover(ctx: WorkspaceContext, options: { source?: string }): Promise<void> {
-  const runId = await recordRunStart(ctx, 'discover', false);
+  const repos = createRepositories(ctx.db, ctx.sqlite);
+  const runId = await recordRunStart(repos, 'discover', false);
   const startTime = Date.now();
   let totalTokens = 0;
   let totalCost = 0;
@@ -143,7 +152,7 @@ async function cmdDiscover(ctx: WorkspaceContext, options: { source?: string }):
       };
     }
 
-    await recordRunFinish(ctx, runId, stats, totalTokens, totalCost);
+    await recordRunFinish(repos, runId, stats, totalTokens, totalCost);
     console.log(`✅ Discovery complete in ${Date.now() - startTime}ms`);
     console.log(`   Discovered: ${stats.discovered}, Inserted: ${stats.inserted}`);
     if (stats.byTrack) {
@@ -154,7 +163,7 @@ async function cmdDiscover(ctx: WorkspaceContext, options: { source?: string }):
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : 'Unknown error';
     errors.push(errMsg);
-    await recordRunFinish(ctx, runId, { errors }, totalTokens, totalCost, errMsg);
+    await recordRunFinish(repos, runId, { errors }, totalTokens, totalCost, errMsg);
     console.error(`❌ Discovery failed: ${errMsg}`);
     process.exit(1);
   }
@@ -165,7 +174,8 @@ async function cmdDiscover(ctx: WorkspaceContext, options: { source?: string }):
 // ============================================================================
 
 async function cmdScore(ctx: WorkspaceContext, options: { limit?: number }): Promise<void> {
-  const runId = await recordRunStart(ctx, 'score', false);
+  const repos = createRepositories(ctx.db, ctx.sqlite);
+  const runId = await recordRunStart(repos, 'score', false);
   const startTime = Date.now();
   let totalTokens = 0;
   let totalCost = 0;
@@ -187,7 +197,7 @@ async function cmdScore(ctx: WorkspaceContext, options: { limit?: number }): Pro
 
     if (jobsList.length === 0) {
       console.log('ℹ️  No unscored jobs found');
-      await recordRunFinish(ctx, runId, { scored: 0, evaluated: 0 }, 0, 0);
+      await recordRunFinish(repos, runId, { scored: 0, evaluated: 0 }, 0, 0);
       return;
     }
 
@@ -206,8 +216,13 @@ async function cmdScore(ctx: WorkspaceContext, options: { limit?: number }): Pro
       const scoringResult = results.get(job.id)!;
       const eligibility = checkEligibility(job, ctx.preferences);
 
+      // Accumulate tokens and cost from scoring result if available
+      const sr = scoringResult as { tokensUsed?: number; costUsd?: number };
+      if (sr.tokensUsed) totalTokens += sr.tokensUsed;
+      if (sr.costUsd) totalCost += sr.costUsd;
+
       // Persist evaluation
-      await evaluationsRepo.upsert({
+      await repos.evaluationsRepo.upsert({
         jobId: job.id,
         eligibilityVerdict: eligibility.verdict,
         disqualificationReasonsJson: JSON.stringify(eligibility.reasons),
@@ -223,7 +238,7 @@ async function cmdScore(ctx: WorkspaceContext, options: { limit?: number }): Pro
     }
 
     const stats: RunStats = { scored, evaluated, byTrack };
-    await recordRunFinish(ctx, runId, stats, totalTokens, totalCost);
+    await recordRunFinish(repos, runId, stats, totalTokens, totalCost);
 
     console.log(`✅ Scoring complete in ${Date.now() - startTime}ms`);
     console.log(`   Scored: ${scored}, Evaluated: ${evaluated}`);
@@ -233,7 +248,7 @@ async function cmdScore(ctx: WorkspaceContext, options: { limit?: number }): Pro
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : 'Unknown error';
     errors.push(errMsg);
-    await recordRunFinish(ctx, runId, { errors }, totalTokens, totalCost, errMsg);
+    await recordRunFinish(repos, runId, { errors }, totalTokens, totalCost, errMsg);
     console.error(`❌ Scoring failed: ${errMsg}`);
     process.exit(1);
   }
@@ -244,7 +259,8 @@ async function cmdScore(ctx: WorkspaceContext, options: { limit?: number }): Pro
 // ============================================================================
 
 async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlisted?: boolean }): Promise<void> {
-  const runId = await recordRunStart(ctx, 'tailor', false);
+  const repos = createRepositories(ctx.db, ctx.sqlite);
+  const runId = await recordRunStart(repos, 'tailor', false);
   const startTime = Date.now();
   let totalTokens = 0;
   let totalCost = 0;
@@ -257,12 +273,12 @@ async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlis
 
     if (args.shortlisted) {
       // Get shortlisted jobs (evaluations with pass verdict and score >= minScore)
-      const evaluations = await evaluationsRepo.findPassed();
+      const evaluations = await repos.evaluationsRepo.findPassed();
       const jobIds = evaluations.map(e => e.jobId);
-      const foundJobs = await Promise.all(jobIds.map(id => jobsRepo.findById(id)));
+      const foundJobs = await Promise.all(jobIds.map(id => repos.jobsRepo.findById(id)));
       jobsToTailor = foundJobs.filter((j): j is Job => j !== undefined);
     } else if (args.jobId) {
-      const job = await jobsRepo.findById(args.jobId);
+      const job = await repos.jobsRepo.findById(args.jobId);
       if (!job) throw new Error(`Job not found: ${args.jobId}`);
       jobsToTailor = [job];
     } else {
@@ -271,7 +287,7 @@ async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlis
 
     if (jobsToTailor.length === 0) {
       console.log('ℹ️  No jobs to tailor');
-      await recordRunFinish(ctx, runId, { tailored: 0 }, 0, 0);
+      await recordRunFinish(repos, runId, { tailored: 0 }, 0, 0);
       return;
     }
 
@@ -307,10 +323,13 @@ async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlis
         }
         verified++;
 
-        // Render to PDF
+        // Render to PDF - pass outputDir to write into workspace-specific artifacts directory
+        const artifactsDir = resolve(ctx.paths.artifactsDir, job.id);
+        mkdirSync(artifactsDir, { recursive: true });
         const renderResult = await renderResume({
           jobId: job.id,
           tailoredResume,
+          outputDir: ctx.paths.artifactsDir,
           dryRun: ctx.preferences.safety.dryRun,
         });
 
@@ -333,7 +352,6 @@ async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlis
         coverLetters++;
 
         // Save artifacts (PDF path, cover letter, fact check)
-        const artifactsDir = resolve(ctx.paths.artifactsDir, job.id);
         await import('node:fs/promises').then(fs => fs.writeFile(
           resolve(artifactsDir, 'cover-letter.md'),
           coverLetter.markdown
@@ -348,9 +366,9 @@ async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlis
         ));
 
         // Create or update application in 'tailored' status
-        const existingApp = await applicationsRepo.findByJobId(job.id);
+        const existingApp = await repos.applicationsRepo.findByJobId(job.id);
         if (existingApp) {
-          await applicationsRepo.transitionStatus(existingApp.id, 'tailored', {
+          await repos.applicationsRepo.transitionStatus(existingApp.id, 'tailored', {
             eventType: 'tailored',
             source: 'pipeline',
             payload: {
@@ -375,11 +393,11 @@ async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlis
             appliedAt: null,
             lastEventAt: Date.now(),
           };
-          await applicationsRepo.create(newApp);
+          await repos.applicationsRepo.create(newApp);
         }
 
         tailored++;
-        console.log(`✅ Tailored: ${job.title} @ ${job.company} (score: ${(await evaluationsRepo.findByJobId(job.id))?.score ?? 'N/A'})`);
+        console.log(`✅ Tailored: ${job.title} @ ${job.company} (score: ${(await repos.evaluationsRepo.findByJobId(job.id))?.score ?? 'N/A'})`);
       } catch (error) {
         const errMsg = `Failed to tailor ${job.id}: ${error instanceof Error ? error.message : 'Unknown error'}`;
         errors.push(errMsg);
@@ -388,7 +406,7 @@ async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlis
     }
 
     const stats: RunStats = { tailored, verified, rendered, coverLetters };
-    await recordRunFinish(ctx, runId, stats, totalTokens, totalCost, errors.length > 0 ? errors.join('; ') : undefined);
+    await recordRunFinish(repos, runId, stats, totalTokens, totalCost, errors.length > 0 ? errors.join('; ') : undefined);
 
     console.log(`\n✅ Tailoring complete in ${Date.now() - startTime}ms`);
     console.log(`   Tailored: ${tailored}, Verified: ${verified}, Rendered: ${rendered}, Cover Letters: ${coverLetters}`);
@@ -398,7 +416,7 @@ async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlis
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : 'Unknown error';
     errors.push(errMsg);
-    await recordRunFinish(ctx, runId, { errors }, totalTokens, totalCost, errMsg);
+    await recordRunFinish(repos, runId, { errors }, totalTokens, totalCost, errMsg);
     console.error(`❌ Tailoring failed: ${errMsg}`);
     process.exit(1);
   }
@@ -409,9 +427,10 @@ async function cmdTailor(ctx: WorkspaceContext, args: { jobId?: string; shortlis
 // ============================================================================
 
 async function cmdStatus(ctx: WorkspaceContext): Promise<void> {
+  const repos = createRepositories(ctx.db);
   try {
-    const jobsCount = await jobsRepo.count();
-    const applications = await applicationsRepo.findAll({ limit: 1000 });
+    const jobsCount = await repos.jobsRepo.count();
+    const applications = await repos.applicationsRepo.findAll({ limit: 1000 });
 
     // Group by status
     const byStatus: Record<string, number> = {};
@@ -420,7 +439,7 @@ async function cmdStatus(ctx: WorkspaceContext): Promise<void> {
     }
 
     // Get recent runs
-    const recentRuns = await runsRepo.findRecent(10);
+    const recentRuns = await repos.runsRepo.findRecent(10);
 
     console.log(`\n📊 Workspace: ${ctx.name} (${ctx.id})`);
     console.log(`   Region: ${ctx.region}`);
@@ -501,21 +520,22 @@ async function cmdExportMetrics(options: { format?: 'json' | 'md' }): Promise<vo
   for (const ws of allWorkspaces) {
     try {
       const ctx = createWorkspaceContext(ws.id);
+      const repos = createRepositories(ctx.db);
 
-      const jobs = await jobsRepo.findAll({ limit: 10000 });
+      const jobs = await repos.jobsRepo.findAll({ limit: 10000 });
       totalJobs += jobs.length;
 
       for (const job of jobs) {
         byTrack[job.track] = (byTrack[job.track] || 0) + 1;
       }
 
-      const apps = await applicationsRepo.findAll({ limit: 10000 });
+      const apps = await repos.applicationsRepo.findAll({ limit: 10000 });
       totalApplications += apps.length;
       for (const app of apps) {
         byStatus[app.status] = (byStatus[app.status] || 0) + 1;
       }
 
-      const runs = await runsRepo.findRecent(1000);
+      const runs = await repos.runsRepo.findRecent(1000);
       totalRuns += runs.length;
       for (const run of runs) {
         totalTokens += run.llmTokensUsed;

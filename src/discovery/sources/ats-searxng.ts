@@ -1,7 +1,7 @@
 import type { Preferences } from '../../core/config.js';
 import type { JobSource, RawJobPosting, Track, ContractType, RemotePolicy, AtsType } from '../types.js';
 
-const SEARXNG_BASE_URL = 'http://localhost:8080';
+const SEARXNG_BASE_URL = process.env.SEARXNG_URL ?? 'http://localhost:8080';
 
 interface SearxngResult {
   url: string;

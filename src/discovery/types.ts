@@ -109,6 +109,8 @@ export interface RawJobPosting {
   discoveredAt: number;
   /** Additional source-specific metadata */
   metadata?: Record<string, unknown>;
+  /** Source name that discovered this posting */
+  source?: JobSourceName;
 }
 
 /**
@@ -131,6 +133,7 @@ export const RawJobPostingSchema = z.object({
   atsType: z.enum(['greenhouse', 'lever', 'ashby', 'justjoin', 'nofluffjobs', 'dice', 'workday', 'linkedin_easy', 'generic']).nullable().default(null),
   discoveredAt: z.number().int().positive(),
   metadata: z.record(z.unknown()).optional(),
+  source: z.enum(['justjoin', 'nofluffjobs', 'greenhouse', 'lever', 'ashby', 'hn_hiring', 'remotive', 'wwr', 'himalayas', 'dice', 'linkedin', 'indeed']).optional(),
 });
 
 export type ValidatedRawJobPosting = z.infer<typeof RawJobPostingSchema>;

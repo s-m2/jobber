@@ -91,9 +91,10 @@ export class DiscoveryRegistry {
     for (const source of sources) {
       try {
         const postings = await source.discover(prefs);
-        // Tag each posting with its source track
+        // Tag each posting with its source track and source name
         for (const posting of postings) {
           posting.track = track;
+          posting.source = source.name;
         }
         allPostings.push(...postings);
       } catch (error) {
@@ -157,7 +158,7 @@ export class JobPersister {
       // Insert new job
       await this.ctx.db.insert(jobsTable).values({
         id: crypto.randomUUID(),
-        source: this.inferSourceFromUrl(posting.applyUrl),
+        source: posting.source ?? this.inferSourceFromUrl(posting.applyUrl),
         externalId: posting.externalId,
         url: posting.sourceUrl,
         applyUrl: posting.applyUrl,
@@ -208,12 +209,11 @@ export class JobPersister {
  * High-level discovery orchestrator.
  * Runs discovery for a workspace, persists results, and returns stats.
  */
-export async function runDiscovery(ctx: WorkspaceContext): Promise<{
+export async function runDiscovery(ctx: WorkspaceContext, registry: DiscoveryRegistry = discoveryRegistry): Promise<{
   discovered: number;
   inserted: number;
   byTrack: Record<Track, number>;
 }> {
-  const registry = new DiscoveryRegistry();
   const persister = new JobPersister(ctx);
 
   // Note: Sources are imported and registered by the CLI or tests

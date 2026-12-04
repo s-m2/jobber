@@ -17,6 +17,9 @@ export interface EligibilityResult {
 /**
  * Hard-rejection patterns for US workspace (Track A).
  * These are absolute deal-breakers regardless of w2Policy.
+ * Note: US citizenship and US work authorization are NOT hard rejections
+ * because the candidate IS a US citizen. Only physical residency requirements
+ * and security clearance/ITAR/EAR are hard rejections.
  */
 const US_HARD_REJECTION_PATTERNS = [
   // Security clearance
@@ -27,16 +30,16 @@ const US_HARD_REJECTION_PATTERNS = [
   /\bclearance\s+required\b/i,
   // ITAR/EAR
   /\bitar\b/i,
-  /\bear\b/i,
+  /\bEAR\b/,
+  /\bexport\s+administration\s+regulations\b/i,
   /\bexport\s+control\b/i,
   /\bittar\b/i,
-  // Physical US residency requirements
+  // Physical US residency requirements (NOT citizenship/authorization)
   /\bmust\s+reside\s+in\s+(the\s+)?united\s+states\b/i,
-  /\bmust\s+be\s+(a\s+)?(us|u\.s\.)\s+(citizen|resident)\b/i,
-  /\bus\s+(citizenship|residency)\s+required\b/i,
+  /\bmust\s+be\s+(a\s+)?(us|u\.s\.)\s+resident\b/i,
+  /\bus\s+residency\s+required\b/i,
   /\bphysical\s+presence\s+in\s+(the\s+)?us\b/i,
   /\bon\s*[- ]?site\s+(in|required)\b/i,
-  /\brequire\s+us\s+(work\s+authorization|visa)\b/i,
   // Government contracting specific
   /\bgovernment\s+contract\b/i,
   /\bdod\b/i,
@@ -193,6 +196,19 @@ function checkUsEligibility(job: Job, prefs: Preferences): EligibilityResult {
   const location = (job.location ?? '').toLowerCase();
   const combinedText = `${title} ${location} ${description}`;
 
+  // Check excludeKeywords from track config
+  const trackConfig = prefs.tracks?.us_remote;
+  if (trackConfig?.excludeKeywords?.length) {
+    for (const kw of trackConfig.excludeKeywords) {
+      if (combinedText.includes(kw.toLowerCase())) {
+        return {
+          verdict: 'reject',
+          reasons: [`Excluded keyword matched: ${kw}`],
+        };
+      }
+    }
+  }
+
   // Hard rejections (absolute)
   if (matchesAnyPattern(combinedText, US_HARD_REJECTION_PATTERNS)) {
     return {
@@ -296,6 +312,19 @@ function checkEuEligibility(job: Job, prefs: Preferences): EligibilityResult {
   const title = job.title.toLowerCase();
   const location = (job.location ?? '').toLowerCase();
   const combinedText = `${title} ${location} ${description}`;
+
+  // Check excludeKeywords from track config
+  const trackConfig = prefs.tracks?.pl_eu_english;
+  if (trackConfig?.excludeKeywords?.length) {
+    for (const kw of trackConfig.excludeKeywords) {
+      if (combinedText.includes(kw.toLowerCase())) {
+        return {
+          verdict: 'reject',
+          reasons: [`Excluded keyword matched: ${kw}`],
+        };
+      }
+    }
+  }
 
   // Hard rejections: fluent Polish required
   if (matchesAnyPattern(combinedText, EU_HARD_REJECTION_PATTERNS)) {

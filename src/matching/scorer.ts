@@ -22,6 +22,8 @@ export interface ScoringResult {
   score: number;            // 0-100 total
   rubric: ScoringRubric;
   rationale: string;        // Human-readable explanation
+  tokensUsed?: number;      // Total tokens used for this scoring call
+  costUsd?: number;         // Estimated cost in USD for this scoring call
 }
 
 /**
@@ -129,13 +131,21 @@ export class JobScorer {
       maxTokens: 1024,
     });
 
-    const rubric = result.data.rubric;
+    const rubric: ScoringRubric = {
+      skills: result.data.rubric.skills,
+      seniority: result.data.rubric.seniority,
+      domain: result.data.rubric.domain,
+      contractFit: result.data.rubric.contractFit,
+      timezoneFit: result.data.rubric.timezoneFit,
+    };
     const totalScore = rubric.skills + rubric.seniority + rubric.domain + rubric.contractFit + rubric.timezoneFit;
 
     return {
       score: Math.min(100, Math.max(0, totalScore)),
       rubric,
       rationale: result.data.rationale,
+      tokensUsed: result.usage.totalTokens,
+      costUsd: result.usage.estimatedCostUsd,
     };
   }
 
