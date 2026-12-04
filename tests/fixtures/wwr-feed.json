@@ -1,0 +1,37 @@
+{
+  "jobs": [
+    {
+      "id": "wwr-1",
+      "title": "Senior Full Stack Engineer",
+      "company": "TechStart",
+      "url": "https://weworkremotely.com/remote-jobs/123",
+      "date": "2026-01-15T10:00:00.000Z",
+      "location": "Anywhere",
+      "description": "TechStart is looking for a Senior Full Stack Engineer. Fully remote, global team. We hire via B2B and EOR.",
+      "apply_url": "https://boards.greenhouse.io/techstart/jobs/789",
+      "category": "Programming"
+    },
+    {
+      "id": "wwr-2",
+      "title": "Backend Engineer",
+      "company": "DataFlow",
+      "url": "https://weworkremotely.com/remote-jobs/456",
+      "date": "2026-01-14T14:00:00.000Z",
+      "location": "US Only",
+      "description": "DataFlow seeks a Backend Engineer. Remote from US. W2, 1099, or C2C contracts.",
+      "apply_url": "https://jobs.lever.co/dataflow/abc456",
+      "category": "Programming"
+    },
+    {
+      "id": "wwr-3",
+      "title": "DevOps Engineer",
+      "company": "CloudScale",
+      "url": "https://weworkremotely.com/remote-jobs/789",
+      "date": "2026-01-13T11:00:00.000Z",
+      "location": "Anywhere",
+      "description": "CloudScale is hiring a DevOps Engineer. Global remote. B2B, C2C, and EOR contracts available.",
+      "apply_url": "https://jobs.ashbyhq.com/cloudscale/def789",
+      "category": "DevOps"
+    }
+  ]
+}

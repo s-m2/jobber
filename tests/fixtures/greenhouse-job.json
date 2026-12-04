@@ -1,0 +1,19 @@
+{
+  "id": 4123456,
+  "title": "Senior Software Engineer - Backend (Remote)",
+  "company_name": "Stripe",
+  "location": {
+    "name": "Remote, Global"
+  },
+  "content": "<p>Stripe is looking for a Senior Backend Engineer to join our team.</p><p>This is a remote position open to candidates anywhere in the world.</p><p>We offer competitive compensation including equity.</p><p>Contract types: B2B, 1099, C2C, EOR available.</p>",
+  "metadata": {
+    "salary": {
+      "min": 180000,
+      "max": 280000,
+      "currency": "USD"
+    },
+    "telecommuting": true,
+    "employment_type": "Full-time"
+  },
+  "absolute_url": "https://boards.greenhouse.io/stripe/jobs/4123456"
+}

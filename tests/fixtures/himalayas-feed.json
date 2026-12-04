@@ -1,0 +1,55 @@
+{
+  "jobs": [
+    {
+      "id": "himalayas-1",
+      "title": "Senior Software Engineer",
+      "company": "InnovateTech",
+      "company_logo": "https://example.com/innovate.png",
+      "url": "https://himalayas.app/jobs/123",
+      "apply_url": "https://boards.greenhouse.io/innovatetech/jobs/111",
+      "location": "Anywhere",
+      "job_type": "Full-time",
+      "salary_min": 160000,
+      "salary_max": 220000,
+      "salary_currency": "USD",
+      "description": "InnovateTech is looking for a Senior Software Engineer. Fully remote, global team. We hire via B2B and 1099.",
+      "tags": ["TypeScript", "Node.js", "React", "AWS", "remote", "b2b", "1099"],
+      "is_featured": true,
+      "published_at": "2026-01-15T09:00:00.000Z"
+    },
+    {
+      "id": "himalayas-2",
+      "title": "Backend Engineer",
+      "company": "ScaleUp",
+      "company_logo": "https://example.com/scaleup.png",
+      "url": "https://himalayas.app/jobs/456",
+      "apply_url": "https://jobs.lever.co/scaleup/222",
+      "location": "US & Canada",
+      "job_type": "Full-time",
+      "salary_min": 140000,
+      "salary_max": 190000,
+      "salary_currency": "USD",
+      "description": "ScaleUp seeks a Backend Engineer. Remote from US/Canada. W2 or C2C contracts.",
+      "tags": ["Go", "PostgreSQL", "Kubernetes", "remote", "w2", "c2c"],
+      "is_featured": false,
+      "published_at": "2026-01-14T16:00:00.000Z"
+    },
+    {
+      "id": "himalayas-3",
+      "title": "ML Engineer",
+      "company": "AIStartup",
+      "company_logo": "https://example.com/aistartup.png",
+      "url": "https://himalayas.app/jobs/789",
+      "apply_url": "https://jobs.ashbyhq.com/aistartup/333",
+      "location": "Anywhere",
+      "job_type": "Full-time",
+      "salary_min": 180000,
+      "salary_max": 280000,
+      "salary_currency": "USD",
+      "description": "AIStartup is hiring an ML Engineer. Global remote. EOR and B2B contracts.",
+      "tags": ["Python", "PyTorch", "MLOps", "remote", "eor", "b2b"],
+      "is_featured": true,
+      "published_at": "2026-01-13T10:00:00.000Z"
+    }
+  ]
+}

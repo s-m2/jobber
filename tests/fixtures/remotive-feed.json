@@ -1,0 +1,46 @@
+{
+  "jobs": [
+    {
+      "id": "remotive-1",
+      "url": "https://remotive.io/remote-jobs/software-engineering/123",
+      "title": "Senior Backend Engineer",
+      "company_name": "Acme Corp",
+      "company_logo": "https://example.com/logo.png",
+      "category": "Software Engineering",
+      "job_type": "Full-time",
+      "publication_date": "2026-01-15T10:00:00.000Z",
+      "candidate_required_location": "Anywhere",
+      "salary": "$150,000 - $200,000",
+      "description": "Acme Corp is looking for a Senior Backend Engineer. This is a fully remote position open to candidates worldwide. We hire via B2B and 1099 contracts.",
+      "tags": ["Node.js", "TypeScript", "PostgreSQL", "AWS", "remote", "b2b", "1099"]
+    },
+    {
+      "id": "remotive-2",
+      "url": "https://remotive.io/remote-jobs/software-engineering/456",
+      "title": "Frontend Engineer",
+      "company_name": "Globex Inc",
+      "company_logo": "https://example.com/logo2.png",
+      "category": "Software Engineering",
+      "job_type": "Contract",
+      "publication_date": "2026-01-14T15:00:00.000Z",
+      "candidate_required_location": "US Only",
+      "salary": "$120,000 - $160,000",
+      "description": "Globex Inc seeks a Frontend Engineer. Remote work from US only. W2 or C2C contracts available.",
+      "tags": ["React", "TypeScript", "remote", "w2", "c2c"]
+    },
+    {
+      "id": "remotive-3",
+      "url": "https://remotive.io/remote-jobs/design/789",
+      "title": "Product Designer",
+      "company_name": "DesignCo",
+      "company_logo": "https://example.com/logo3.png",
+      "category": "Design",
+      "job_type": "Full-time",
+      "publication_date": "2026-01-13T09:00:00.000Z",
+      "candidate_required_location": "Europe",
+      "salary": "€80,000 - €110,000",
+      "description": "DesignCo is hiring a Product Designer. Remote work from Europe. B2B contracts.",
+      "tags": ["Figma", "Design Systems", "remote", "b2b"]
+    }
+  ]
+}

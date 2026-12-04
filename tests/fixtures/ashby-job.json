@@ -1,0 +1,16 @@
+{
+  "id": "xyz789",
+  "title": "Staff Software Engineer - Remote Global",
+  "location": "Remote, Global",
+  "descriptionHtml": "<p>OpenAI seeks a Staff Software Engineer. Fully remote, global hiring. We sponsor EOR and hire via B2B contracts internationally.</p>",
+  "description": "OpenAI seeks a Staff Software Engineer. Fully remote, global hiring. We sponsor EOR and hire via B2B contracts internationally.",
+  "compensation": {
+    "min": 250000,
+    "max": 400000,
+    "currency": "USD"
+  },
+  "compensationTierSummary": "$250k - $400k",
+  "isRemote": true,
+  "employmentType": "Full-time",
+  "applyUrl": "https://jobs.ashbyhq.com/openai/xyz789"
+}

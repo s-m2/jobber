@@ -1,0 +1,18 @@
+{
+  "id": "abc123-def456",
+  "text": "Staff Frontend Engineer (Remote, US)",
+  "descriptionPlain": "Vercel is hiring a Staff Frontend Engineer. Remote work from anywhere in the US. Full-time W2 position with benefits. Also open to B2B contractors.",
+  "description": "<p>Vercel is hiring a Staff Frontend Engineer. Remote work from anywhere in the US. Full-time W2 position with benefits. Also open to B2B contractors.</p>",
+  "categories": {
+    "location": "Remote, US",
+    "commitment": "Full-time",
+    "team": "Engineering"
+  },
+  "salary": {
+    "min": 200000,
+    "max": 300000,
+    "currency": "USD"
+  },
+  "workplaceType": "remote",
+  "applyUrl": "https://jobs.lever.co/vercel/abc123-def456"
+}
