@@ -111,7 +111,21 @@ const BrowserSchema = z.object({
   ),
 });
 
+const WorkspaceMetaSchema = z.object({
+  name: z.string().min(1),
+  region: z.enum(['us', 'eu', 'global']).default('global'),
+  w2Policy: z.enum(['permissive', 'strict', 'ignore']).default('permissive'),
+});
+
+const ImapOverrideSchema = z.object({
+  hostEnv: z.string().default('IMAP_HOST'),
+  portEnv: z.string().default('IMAP_PORT'),
+  userEnv: z.string().default('IMAP_USER'),
+  passwordEnv: z.string().default('IMAP_PASSWORD'),
+});
+
 const PreferencesSchema = z.object({
+  workspace: WorkspaceMetaSchema.optional(),
   identity: IdentitySchema,
   tracks: z.object({
     us_remote: TrackConfigSchema,
@@ -123,6 +137,7 @@ const PreferencesSchema = z.object({
   qaMemory: z.array(QAMemoryItemSchema).default([]),
   sources: SourcesSchema,
   browser: BrowserSchema,
+  imap: ImapOverrideSchema.optional(),
 });
 
 export type Preferences = z.infer<typeof PreferencesSchema>;

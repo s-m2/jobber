@@ -43,10 +43,13 @@ coverage/
 .parcel-cache/
 .turbo/
 
-# Personal profile & runtime data (never commit)
+# Personal profile, workspaces & runtime data (never commit)
 profile/CV.md
 profile/preferences.yaml
 profile/cover-letter-style.md
+workspaces/*
+!workspaces/example-us/
+!workspaces/example-eu/
 data/
 *.db
 *.db-wal

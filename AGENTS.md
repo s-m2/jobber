@@ -5,8 +5,9 @@
 Before implementing any feature or ticket in this repository, read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 - **Stack:** TypeScript (strict mode, ESM) on Node 26, SQLite via `better-sqlite3` + `drizzle-orm`, `zod` for all config/API/LLM schema validation, `vitest` for tests, local `typst` CLI for resume PDFs, and React + Vite + Tailwind CSS in `web/`.
+- **Multi-Workspace Isolation:** Each target region/domain runs as an isolated workspace under `workspaces/<id>/` (`CV.md`, `preferences.yaml`) with its own SQLite DB (`data/<id>/jobber.db`) and artifacts (`data/<id>/artifacts/`). Always use `createWorkspaceContext(workspaceId)` or `WorkspaceManager` from `src/core/workspace.ts` instead of global singletons.
 - **Self-Contained Runtime:** Never introduce runtime dependencies on Multica, Hermes Agent, or hosted cloud databases. Keep `jobber` 100% local-first and portable.
-- **Privacy & Secrets:** NEVER commit `profile/CV.md`, `profile/preferences.yaml`, `profile/cover-letter-style.md`, `.env`, or `data/`. Only commit `*.example` templates.
+- **Privacy & Secrets:** NEVER commit `workspaces/<real>/` (only `workspaces/example-us/` and `workspaces/example-eu/`), `profile/CV.md`, `profile/preferences.yaml`, `.env`, or `data/`. Keep all committed examples generic and anonymized for public sharing.
 - **LLM Guardrails:** All LLM calls go through `src/core/llm.ts` (OpenAI-compatible client defaulting to OpenRouter) with Zod-validated structured outputs and token/cost logging. Tailored resumes MUST pass `src/tailoring/fact-verifier.ts` before PDF compilation.
 - **Applier Safety:** Every ATS adapter in `src/applier/adapters/` MUST support `dryRun: true` (fills form, captures screenshot, stops before Submit) and return `needs_review` on CAPTCHAs, login walls, or unknown required questions.
 - **Verification:** Run `npm run typecheck` and `npm test` after every change. Keep commits focused on the assigned ticket's scope and acceptance criteria.
