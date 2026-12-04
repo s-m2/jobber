@@ -183,7 +183,7 @@ describe('Eligibility Module', () => {
       const job = createBaseJob({
         track: 'us_remote',
         contractTypesJson: JSON.stringify(['b2b', '1099']),
-        descriptionMd: 'This position requires active TS/SCI security clearance.',
+        descriptionMd: 'This position requires active TS/SCI.',
       });
       const result = checkEligibility(job, basePrefs);
       expect(result.verdict).toBe('reject');
@@ -210,14 +210,50 @@ describe('Eligibility Module', () => {
       expect(result.verdict).toBe('reject');
     });
 
-    it('should REJECT for "US citizenship required"', () => {
+    it('should NOT hard-reject for "US citizenship required" (candidate is US citizen)', () => {
       const job = createBaseJob({
         track: 'us_remote',
         contractTypesJson: JSON.stringify(['b2b']),
         descriptionMd: 'US Citizenship required for this role.',
       });
       const result = checkEligibility(job, basePrefs);
+      // US citizenship is no longer a hard rejection since candidate is a US citizen
+      expect(result.verdict).not.toBe('reject');
+      // Should pass because b2b is an acceptable contract type
+      expect(result.verdict).toBe('pass');
+    });
+
+    it('should NOT hard-reject for "US work authorization required" (candidate is US citizen)', () => {
+      const job = createBaseJob({
+        track: 'us_remote',
+        contractTypesJson: JSON.stringify(['b2b']),
+        descriptionMd: 'US work authorization required.',
+      });
+      const result = checkEligibility(job, basePrefs);
+      expect(result.verdict).not.toBe('reject');
+      expect(result.verdict).toBe('pass');
+    });
+
+    it('should REJECT for "Must reside in the United States" (physical residency)', () => {
+      const job = createBaseJob({
+        track: 'us_remote',
+        contractTypesJson: JSON.stringify(['b2b']),
+        descriptionMd: 'Must reside in the United States. No exceptions.',
+      });
+      const result = checkEligibility(job, basePrefs);
       expect(result.verdict).toBe('reject');
+      expect(result.reasons.some(r => r.includes('physical US residency'))).toBe(true);
+    });
+
+    it('should REJECT for "US residency required" (physical residency)', () => {
+      const job = createBaseJob({
+        track: 'us_remote',
+        contractTypesJson: JSON.stringify(['b2b']),
+        descriptionMd: 'US residency required for this position.',
+      });
+      const result = checkEligibility(job, basePrefs);
+      expect(result.verdict).toBe('reject');
+      expect(result.reasons.some(r => r.includes('physical US residency'))).toBe(true);
     });
 
     it('should REJECT when no compatible contract type', () => {
@@ -242,6 +278,46 @@ describe('Eligibility Module', () => {
       });
       const result = checkEligibility(job, basePrefs);
       expect(result.verdict).toBe('borderline');
+    });
+
+    it('should REJECT when excludeKeywords matches (US track)', () => {
+      const prefs = createBasePrefs({
+        tracks: {
+          ...basePrefs.tracks!,
+          us_remote: {
+            ...basePrefs.tracks!.us_remote!,
+            excludeKeywords: ['clearance', 'itar', 'crypto', 'blockchain'],
+          },
+        },
+      });
+      const job = createBaseJob({
+        track: 'us_remote',
+        contractTypesJson: JSON.stringify(['b2b', '1099']),
+        descriptionMd: 'We are a blockchain company hiring remote engineers.',
+      });
+      const result = checkEligibility(job, prefs);
+      expect(result.verdict).toBe('reject');
+      expect(result.reasons.some(r => r.includes('Excluded keyword matched: blockchain'))).toBe(true);
+    });
+
+    it('should REJECT when excludeKeywords matches case-insensitively (US track)', () => {
+      const prefs = createBasePrefs({
+        tracks: {
+          ...basePrefs.tracks!,
+          us_remote: {
+            ...basePrefs.tracks!.us_remote!,
+            excludeKeywords: ['CLEARANCE', 'ITAR'],
+          },
+        },
+      });
+      const job = createBaseJob({
+        track: 'us_remote',
+        contractTypesJson: JSON.stringify(['b2b']),
+        descriptionMd: 'This role requires Security Clearance.',
+      });
+      const result = checkEligibility(job, prefs);
+      expect(result.verdict).toBe('reject');
+      expect(result.reasons.some(r => r.includes('Excluded keyword matched: CLEARANCE'))).toBe(true);
     });
   });
 
@@ -282,7 +358,7 @@ describe('Eligibility Module', () => {
       const job = createBaseJob({
         track: 'pl_eu_english',
         contractTypesJson: JSON.stringify(['b2b']),
-        descriptionMd: 'Fluent Polish required. B2B contract.',
+        descriptionMd: 'Must speak fluent Polish. B2B contract.',
       });
       const result = checkEligibility(job, euPrefs);
       expect(result.verdict).toBe('reject');
@@ -327,6 +403,56 @@ describe('Eligibility Module', () => {
       });
       const result = checkEligibility(job, euPrefs);
       expect(result.verdict).toBe('borderline');
+    });
+
+    it('should REJECT when excludeKeywords matches (EU track)', () => {
+      const prefs = createBasePrefs({
+        workspace: { name: 'EU Workspace', region: 'eu', w2Policy: 'ignore' },
+        tracks: {
+          us_remote: { enabled: false, minScore: 100, targetTitles: [], contractTypes: [], excludeKeywords: [] },
+          pl_eu_english: {
+            enabled: true,
+            minScore: 65,
+            targetTitles: ['Senior Software Engineer'],
+            contractTypes: ['b2b'],
+            excludeKeywords: ['polish required', 'senior', 'lead'],
+          },
+        },
+        sources: euPrefs.sources,
+      });
+      const job = createBaseJob({
+        track: 'pl_eu_english',
+        contractTypesJson: JSON.stringify(['b2b']),
+        descriptionMd: 'Senior Software Engineer. B2B contract. English speaking.',
+      });
+      const result = checkEligibility(job, prefs);
+      expect(result.verdict).toBe('reject');
+      expect(result.reasons.some(r => r.includes('Excluded keyword matched: senior'))).toBe(true);
+    });
+
+    it('should REJECT when excludeKeywords matches case-insensitively (EU track)', () => {
+      const prefs = createBasePrefs({
+        workspace: { name: 'EU Workspace', region: 'eu', w2Policy: 'ignore' },
+        tracks: {
+          us_remote: { enabled: false, minScore: 100, targetTitles: [], contractTypes: [], excludeKeywords: [] },
+          pl_eu_english: {
+            enabled: true,
+            minScore: 65,
+            targetTitles: ['Senior Software Engineer'],
+            contractTypes: ['b2b'],
+            excludeKeywords: ['POLISH REQUIRED'],
+          },
+        },
+        sources: euPrefs.sources,
+      });
+      const job = createBaseJob({
+        track: 'pl_eu_english',
+        contractTypesJson: JSON.stringify(['b2b']),
+        descriptionMd: 'Polish required for this role. B2B contract.',
+      });
+      const result = checkEligibility(job, prefs);
+      expect(result.verdict).toBe('reject');
+      expect(result.reasons.some(r => r.includes('Excluded keyword matched: POLISH REQUIRED'))).toBe(true);
     });
   });
 

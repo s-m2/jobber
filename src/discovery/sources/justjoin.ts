@@ -61,7 +61,7 @@ interface CamofoxExtractResponse<T> {
   data: T;
 }
 
-const CAMOFOX_URL = 'http://localhost:9377';
+const CAMOFOX_URL = process.env.CAMOFOX_URL ?? 'http://localhost:9377';
 const USER_ID = 'agent-jobber-discovery';
 const SESSION_KEY = 'justjoin-discovery';
 
