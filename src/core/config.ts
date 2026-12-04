@@ -231,3 +231,4 @@ export function resetConfigCache(): void {
 // ============================================================================
 
 export { EnvSchema, PreferencesSchema, IdentitySchema, TrackConfigSchema, SafetySchema, LLMSchema, TailoringSchema, QAMemoryItemSchema, SourcesSchema, BrowserSchema };
+export type { ContractType } from '../discovery/types.js';
