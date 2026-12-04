@@ -3,8 +3,10 @@ import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { registerWorkspaceRoutes } from './routes/workspaces.js';
 import { getEnv } from '../core/config.js';
+import { seedDemoData } from './demo.js';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '../..');
@@ -21,31 +23,28 @@ export async function createServer(options: ServerOptions = {}): Promise<{ serve
   const port = options.port ?? env.SERVER_PORT;
   const host = options.host ?? env.SERVER_HOST;
 
-  const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true' || options.demo === true;
-  
+  const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
+
   const server = fastify({
-    logger: isTest ? false : {
-      level: 'info',
-      transport: {
-        target: 'pino-pretty',
-        options: { colorize: true, translateTime: 'HH:MM:ss Z', ignore: 'pid,hostname' },
-      },
-    },
+    logger: isTest ? false : { level: 'info' },
   });
 
   // Register plugins
   await server.register(cors, { origin: true });
-  await server.register(fastifyStatic, {
-    root: WEB_DIST,
-    prefix: '/',
-    decorateReply: false,
-  });
+
+  // Serve static web dashboard assets if built
+  if (existsSync(WEB_DIST)) {
+    await server.register(fastifyStatic, {
+      root: WEB_DIST,
+      prefix: '/',
+    });
+  }
 
   // Health check
   server.get('/health', async () => ({ status: 'ok', timestamp: Date.now() }));
 
-  // API routes
-  await server.register(registerWorkspaceRoutes, { prefix: '' });
+  // API routes (pass demo flag to workspace routes)
+  await server.register(registerWorkspaceRoutes, { prefix: '', demo: Boolean(options.demo) });
 
   // Serve web dashboard for non-API routes (SPA fallback)
   server.setNotFoundHandler((request, reply) => {
@@ -53,8 +52,17 @@ export async function createServer(options: ServerOptions = {}): Promise<{ serve
       reply.code(404);
       return { error: 'Not found' };
     }
-    return reply.sendFile('index.html');
+    if (existsSync(WEB_DIST)) {
+      return reply.sendFile('index.html');
+    }
+    reply.code(404);
+    return { error: 'Dashboard not built. Run npm run web:build' };
   });
+
+  // Seed demo data before starting to listen (if demo mode)
+  if (options.demo) {
+    await seedDemoData();
+  }
 
   // Start server
   await server.listen({ port, host });

@@ -428,4 +428,43 @@ browser:
     const response = await fetch(`${baseUrl}/api/workspaces/${testWorkspaceId}/artifacts/${jobId}/invalid.exe`);
     expect(response.status).toBe(400);
   });
+
+  it('GET /api/workspaces/:ws/artifacts/:jobId/:filename returns artifact with correct Content-Type and bytes', async () => {
+    const listResponse = await fetch(`${baseUrl}/api/workspaces/${testWorkspaceId}/jobs`);
+    const listData = await listResponse.json() as { jobs: Array<{ id: string }> };
+    const jobId = listData.jobs[0]?.id;
+    expect(jobId).toBeDefined();
+    if (!jobId) return;
+
+    // Create a test artifact file
+    const testArtifactsDir = resolve(process.cwd(), 'data', testWorkspaceId, 'artifacts', jobId);
+    mkdirSync(testArtifactsDir, { recursive: true });
+    const testPdfPath = resolve(testArtifactsDir, 'resume.pdf');
+    const pdfContent = '%PDF-1.4\n%Test PDF content\n%%EOF';
+    writeFileSync(testPdfPath, pdfContent);
+
+    const response = await fetch(`${baseUrl}/api/workspaces/${testWorkspaceId}/artifacts/${jobId}/resume.pdf`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/pdf');
+    
+    const buffer = await response.arrayBuffer();
+    expect(buffer.byteLength).toBe(pdfContent.length);
+    const text = new TextDecoder().decode(buffer);
+    expect(text).toBe(pdfContent);
+  });
+
+  it('createServer starts cleanly without pino-pretty when demo=false', async () => {
+    const { server, close } = await createServer({ port: 0, demo: false });
+    
+    // Verify server is listening
+    const address = server.server.address();
+    expect(address).toBeDefined();
+    if (address && typeof address === 'object') {
+      expect(address.port).toBeGreaterThan(0);
+    }
+    
+    // Verify no pino-pretty transport was used (logger should be simple)
+    // The server should have started without throwing
+    await close();
+  });
 });
