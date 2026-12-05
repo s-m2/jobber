@@ -25,10 +25,19 @@ const EnvSchema = z.object({
   SEARXNG_URL: z.string().url().default('http://localhost:8080'),
 
   // Email (Mail-in-a-Box IMAP)
+  // Default mailbox (single workspace) and per-workspace overrides (e.g. IMAP_US_* / IMAP_EU_*).
   IMAP_HOST: z.string().optional(),
   IMAP_PORT: z.coerce.number().default(993),
   IMAP_USER: z.string().optional(),
   IMAP_PASSWORD: z.string().optional(),
+  IMAP_US_HOST: z.string().optional(),
+  IMAP_US_PORT: z.coerce.number().default(993),
+  IMAP_US_USER: z.string().optional(),
+  IMAP_US_PASSWORD: z.string().optional(),
+  IMAP_EU_HOST: z.string().optional(),
+  IMAP_EU_PORT: z.coerce.number().default(993),
+  IMAP_EU_USER: z.string().optional(),
+  IMAP_EU_PASSWORD: z.string().optional(),
 
   // Server
   SERVER_PORT: z.coerce.number().default(3456),

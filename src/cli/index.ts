@@ -18,6 +18,7 @@ import { jobs, evaluations } from '../core/db/schema.js';
 import { eq, isNull, and } from 'drizzle-orm';
 import { mkdirSync } from 'node:fs';
 import { serve } from '../server/index.js';
+import { syncMail, type SyncMailStats } from '../tracker/email-sync.js';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '../..');
@@ -59,6 +60,11 @@ interface RunStats {
   rendered?: number;
   coverLetters?: number;
   applied?: number;
+  scanned?: number;
+  newEmails?: number;
+  matched?: number;
+  statusUpdated?: number;
+  classified?: Record<string, number>;
   byTrack?: Record<string, number>;
   errors?: string[];
 }
@@ -473,6 +479,42 @@ async function cmdStatus(ctx: WorkspaceContext): Promise<void> {
 }
 
 // ============================================================================
+// Sync Mail Command
+// ============================================================================
+
+async function cmdSyncMail(ctx: WorkspaceContext): Promise<void> {
+  const repos = createRepositories(ctx.db, ctx.sqlite);
+  const runId = await recordRunStart(repos, 'sync_mail', ctx.preferences.safety.dryRun);
+  const startTime = Date.now();
+  try {
+    const stats: SyncMailStats = await syncMail(ctx);
+    await recordRunFinish(repos, runId, {
+      scanned: stats.scanned,
+      newEmails: stats.newEmails,
+      matched: stats.matched,
+      statusUpdated: stats.statusUpdated,
+      classified: stats.classified,
+      errors: stats.errors,
+    }, 0, 0);
+
+    console.log(`✅ Mail sync complete in ${Date.now() - startTime}ms`);
+    console.log(`   Scanned: ${stats.scanned}, New: ${stats.newEmails}, Matched: ${stats.matched}, StatusUpdated: ${stats.statusUpdated}`);
+    if (Object.keys(stats.classified).length > 0) {
+      console.log(`   Classification: ${JSON.stringify(stats.classified)}`);
+    }
+    if (stats.errors.length > 0) {
+      console.log(`   Errors: ${stats.errors.length}`);
+      for (const e of stats.errors) console.warn(`   ⚠️  ${e}`);
+    }
+  } catch (error) {
+    const errMsg = error instanceof Error ? error.message : 'Unknown error';
+    await recordRunFinish(repos, runId, { errors: [errMsg] }, 0, 0, errMsg);
+    console.error(`❌ Mail sync failed: ${errMsg}`);
+    process.exit(1);
+  }
+}
+
+// ============================================================================
 // Workspaces Command (Global, no --workspace)
 // ============================================================================
 
@@ -679,6 +721,19 @@ program
     }
     const ctx = createWorkspaceContext(program.opts().workspace);
     await cmdStatus(ctx);
+    ctx.close();
+  });
+
+program
+  .command('sync-mail')
+  .description('Sync inbound IMAP mail and classify/match it to applications')
+  .action(async () => {
+    if (!program.opts().workspace) {
+      console.error('❌ --workspace <id> is required for sync-mail');
+      process.exit(1);
+    }
+    const ctx = createWorkspaceContext(program.opts().workspace);
+    await cmdSyncMail(ctx);
     ctx.close();
   });
 

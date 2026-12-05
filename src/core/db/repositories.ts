@@ -484,6 +484,24 @@ export const emailsRepo = {
       .orderBy(desc(schema.emails.receivedAt))
       .all();
   },
+
+  async update(id: string, data: Partial<Omit<Email, 'id'>>): Promise<Email> {
+    const db = getDb();
+    await db.update(schema.emails).set(data).where(eq(schema.emails.id, id));
+    const updated = await db.select().from(schema.emails).where(eq(schema.emails.id, id)).get();
+    if (!updated) throw new Error(`Email ${id} not found`);
+    return updated as Email;
+  },
+
+  async findMaxImapUid(): Promise<number | null> {
+    const db = getDb();
+    const result = await db
+      .select({ maxUid: sql`max(${schema.emails.imapUid})` })
+      .from(schema.emails)
+      .get();
+    const value = result?.maxUid ?? null;
+    return value === null ? null : Number(value);
+  },
 };
 
 // ============================================================================
@@ -964,6 +982,22 @@ export function createRepositories(db: ReturnType<typeof drizzle<typeof schema>>
           .where(gte(schema.emails.receivedAt, timestamp))
           .orderBy(desc(schema.emails.receivedAt))
           .all();
+      },
+
+      async update(id: string, data: Partial<Omit<Email, 'id'>>): Promise<Email> {
+        await db.update(schema.emails).set(data).where(eq(schema.emails.id, id));
+        const updated = await db.select().from(schema.emails).where(eq(schema.emails.id, id)).get();
+        if (!updated) throw new Error(`Email ${id} not found`);
+        return updated as Email;
+      },
+
+      async findMaxImapUid(): Promise<number | null> {
+        const result = await db
+          .select({ maxUid: sql`max(${schema.emails.imapUid})` })
+          .from(schema.emails)
+          .get();
+        const value = result?.maxUid ?? null;
+        return value === null ? null : Number(value);
       },
     },
 
