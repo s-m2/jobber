@@ -33,12 +33,14 @@ async function registerSources(ctx: WorkspaceContext): Promise<void> {
   const { createAtsSearxngSources } = await import('../discovery/sources/ats-searxng.js');
   const { HnHiringSource } = await import('../discovery/sources/hn-hiring.js');
   const { createRemoteFeedSources } = await import('../discovery/sources/remote-feeds.js');
+  const { camofoxBoardsSource } = await import('../discovery/sources/camofox-boards.js');
 
   discoveryRegistry.register(justjoinSource);
   discoveryRegistry.register(nofluffjobsSource);
   for (const source of createAtsSearxngSources()) discoveryRegistry.register(source);
   discoveryRegistry.register(new HnHiringSource());
   for (const source of createRemoteFeedSources()) discoveryRegistry.register(source);
+  discoveryRegistry.register(camofoxBoardsSource);
 }
 
 // ============================================================================
