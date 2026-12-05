@@ -39,6 +39,7 @@ const OTP_KEYWORDS = [
 ];
 
 const SIX_DIGIT = /\b\d{6}\b/;
+const SIX_DIGIT_GLOBAL = /\b\d{6}\b/g;
 
 function looksLikeOtp(parsed: ParsedMail, subject: string): boolean {
   const blob = [subject, parsed.from?.text, parsed.text ?? '', parsed.html ?? '']
@@ -50,11 +51,11 @@ function looksLikeOtp(parsed: ParsedMail, subject: string): boolean {
   return hasKeyword && hasSixDigit;
 }
 
-function extractCode(parsed: ParsedMail, subject: string): string | null {
+export function extractCode(parsed: ParsedMail, subject: string): string | null {
   const candidates: string[] = [];
   const collect = (text: string | undefined | null | false) => {
     if (typeof text !== 'string') return;
-    for (const m of text.matchAll(SIX_DIGIT)) candidates.push(m[0]);
+    for (const m of text.matchAll(SIX_DIGIT_GLOBAL)) candidates.push(m[0]);
   };
   collect(subject);
   collect(parsed.text);

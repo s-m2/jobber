@@ -62,8 +62,8 @@ flowchart TD
     Tailoring[Tailoring<br/>CV-based resume · Fact verifier<br/>Typst ATS-clean PDF render]
     Applier[Applier<br/>camofox-browser ATS adapters<br/>dry-run · daily caps · cooldowns · needs_review]
     Tracker[Tracker<br/>IMAP sync · OTP reader · Stale monitor]
-    Server[Backend Server (Fastify)<br/>REST API + static web dashboard]
-    Dashboard[Web Dashboard (React + Vite + Tailwind)<br/>Kanban · Artifact Inspector · Review Queue]
+    Server["Backend Server (Fastify)<br/>REST API + static web dashboard"]
+    Dashboard["Web Dashboard (React + Vite + Tailwind)<br/>Kanban · Artifact Inspector · Review Queue"]
     DB[(SQLite / Drizzle<br/>data/<workspace>/jobber.db)]
     CV[profile/CV.md]
     Prefs[preferences.yaml]
@@ -97,7 +97,7 @@ stateDiagram-v2
     applied --> rejected
     applied --> withdrawn
     interviewing --> offer
-    tailored --> needs_review
+    applying --> needs_review
     needs_review --> applying
     needs_review --> applied
     needs_review --> skipped

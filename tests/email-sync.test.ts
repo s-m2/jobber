@@ -8,6 +8,7 @@ import {
   statusForClassification,
 } from '../src/tracker/email-sync.js';
 import { type Env, type Preferences } from '../src/core/config.js';
+import { extractCode } from '../src/tracker/otp-reader.js';
 import { type ApplicationStatus } from '../src/core/db/schema.js';
 
 // Minimal stub context used to satisfy the WorkspaceContext type in tests.
@@ -151,5 +152,27 @@ describe('statusForClassification', () => {
   it('invalid transition target returns null', () => {
     // shortlisted -> applied is not a valid transition
     expect(statusForClassification('shortlisted', 'confirmation')).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// OTP extraction & numeric IMAP port regression tests
+// ---------------------------------------------------------------------------
+
+describe('extractCode', () => {
+  it('extracts 6-digit OTP from subject or body without throwing on matchAll', () => {
+    expect(extractCode({ text: 'Your verification code is 482910.' } as any, 'Verify login')).toBe('482910');
+    expect(extractCode({ text: 'No code here' } as any, 'Code: 123456')).toBe('123456');
+    expect(extractCode({ text: 'Nothing to see' } as any, 'Hello')).toBeNull();
+  });
+});
+
+describe('resolveImapCredentials (numeric port & process.env fallback)', () => {
+  it('respects numeric IMAP_PORT from Zod-parsed env', () => {
+    const creds = resolveImapCredentials(
+      {} as any,
+      { IMAP_HOST: 'mail.example.com', IMAP_PORT: 1993, IMAP_USER: 'u', IMAP_PASSWORD: 'p' } as any,
+    );
+    expect(creds?.port).toBe(1993);
   });
 });

@@ -64,8 +64,10 @@ export function resolveImapCredentials(
   const envRecord = env as Record<string, string | number | undefined>;
 
   const get = (key: string): string | undefined => {
-    const value = envRecord[key];
-    return typeof value === 'string' ? value : undefined;
+    const value = envRecord[key] ?? process.env[key];
+    if (typeof value === 'string' && value.length > 0) return value;
+    if (typeof value === 'number') return String(value);
+    return undefined;
   };
 
   const host = get(imap?.hostEnv ?? 'IMAP_HOST');
