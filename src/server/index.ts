@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { registerWorkspaceRoutes } from './routes/workspaces.js';
+import { registerReviewQueueRoutes } from './routes/review-queue.js';
 import { getEnv } from '../core/config.js';
 import { seedDemoData } from './demo.js';
 
@@ -45,6 +46,9 @@ export async function createServer(options: ServerOptions = {}): Promise<{ serve
 
   // API routes (pass demo flag to workspace routes)
   await server.register(registerWorkspaceRoutes, { prefix: '', demo: Boolean(options.demo) });
+
+  // Review queue routes (human review of needs_review applications)
+  await server.register(registerReviewQueueRoutes, { prefix: '' });
 
   // Serve web dashboard for non-API routes (SPA fallback)
   server.setNotFoundHandler((request, reply) => {

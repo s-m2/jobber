@@ -218,4 +218,4 @@ export function runFormEngine(
   };
 }
 
-export { buildProfileAnswers, buildQaMemoryLookup, resolveField };
+export { buildProfileAnswers, buildQaMemoryLookup, resolveField, normalizeQuestion };
