@@ -82,6 +82,8 @@ export interface ApplyContext {
   jobId: string;
   applicationId: string;
   company: string;
+  /** Canonical apply URL for the job (e.g. the JustJoin.it / Dice application page). */
+  applyUrl: string;
   /** Whether this is a dry run (fill form, screenshot, stop before submit). */
   dryRun: boolean;
   profile: CandidateProfile;
