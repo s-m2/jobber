@@ -128,3 +128,34 @@ export interface PatchApplicationBody {
   status: ApplicationStatus;
   notes?: string;
 }
+
+/**
+ * A single pending question from a needs_review application payload.
+ * Mirrors src/applier/types.ts PendingQuestion.
+ */
+export interface PendingQuestion {
+  fieldRef: string;
+  fieldLabel: string;
+  question: string;
+  fieldType: string;
+  required: boolean;
+  options?: string[];
+}
+
+/**
+ * A needs_review application enriched with job info and parsed payload,
+ * returned by GET /api/workspaces/:ws/review-queue.
+ */
+export interface ReviewQueueItem {
+  id: string;
+  applicationId: string;
+  jobId: string;
+  company: string;
+  title: string;
+  track: 'us_remote' | 'pl_eu_english';
+  status: ApplicationStatus;
+  reason: string | null;
+  screenshotPath: string | null;
+  pendingQuestions: PendingQuestion[];
+  lastEventAt: number;
+}

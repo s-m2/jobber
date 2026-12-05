@@ -7,6 +7,7 @@ import type {
   PatchApplicationBody,
   PublicMetrics,
   PaginatedJobsResponse,
+  ReviewQueueItem,
 } from '../types';
 
 const API_BASE = '/api';
@@ -79,6 +80,31 @@ export const jobsApi = {
 
 export const metricsApi = {
   getPublic: () => apiRequest<PublicMetrics>('/metrics/public'),
+};
+
+export const reviewQueueApi = {
+  listReviewQueue: (workspaceId: string) =>
+    apiRequest<{ items: ReviewQueueItem[] }>(`/workspaces/${workspaceId}/review-queue`),
+  submitReviewAnswers: (
+    workspaceId: string,
+    applicationId: string,
+    answers: Record<string, string>
+  ) =>
+    apiRequest<{ applicationId: string; upserted: number }>(
+      `/workspaces/${workspaceId}/review-queue/${applicationId}/answers`,
+      { method: 'POST', body: JSON.stringify({ answers }) }
+    ),
+  resolveReview: (
+    workspaceId: string,
+    applicationId: string,
+    status: 'applying' | 'applied' | 'skipped'
+  ) =>
+    apiRequest<{ application: JobApplication; event: ApplicationEvent }>(
+      `/workspaces/${workspaceId}/review-queue/${applicationId}/resolve`,
+      { method: 'POST', body: JSON.stringify({ status }) }
+    ),
+  getReviewReceiptUrl: (workspaceId: string, applicationId: string) =>
+    `/api/workspaces/${workspaceId}/review-queue/${applicationId}/receipt.png`,
 };
 
 export const artifactsApi = {

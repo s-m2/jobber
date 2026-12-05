@@ -9,17 +9,19 @@ import {
   RefreshCw,
   BarChart3,
   FileText,
+  Bell,
 } from 'lucide-react';
 import { WorkspaceSwitcher } from './components/WorkspaceSwitcher';
 import { KanbanBoard } from './components/KanbanBoard';
 import { JobTable } from './components/JobTable';
 import { JobInspector } from './components/JobInspector';
+import { ReviewQueue } from './components/ReviewQueue';
 import { PublicStatsModal } from './components/PublicStatsModal';
 import { ScorePill, StatusPill } from './components/ScorePill';
 import { jobsApi, metricsApi } from './lib/api';
 import type { Job, Workspace, PublicMetrics } from './types';
 
-type ViewMode = 'kanban' | 'table';
+type ViewMode = 'kanban' | 'table' | 'review';
 
 export default function App() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -239,6 +241,21 @@ export default function App() {
                   <Table className="w-3 h-3 mr-1.5" />
                   Table
                 </button>
+                <button
+                  onClick={() => {
+                    setViewMode('review');
+                    setSelectedJob(null);
+                  }}
+                  className={[
+                    'px-3 py-1.5 text-xs font-medium transition-colors',
+                    viewMode === 'review'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700',
+                  ].join(' ')}
+                >
+                  <Bell className="w-3 h-3 mr-1.5" />
+                  Review
+                </button>
               </div>
             </div>
 
@@ -269,10 +286,15 @@ export default function App() {
               jobs={displayJobs}
               onJobSelect={handleJobSelect}
             />
-          ) : (
+          ) : viewMode === 'table' ? (
             <JobTable
               jobs={displayJobs}
               onJobSelect={handleJobSelect}
+            />
+          ) : (
+            <ReviewQueue
+              workspaceId={activeWorkspaceId ?? ''}
+              onItemResolved={handleJobUpdated}
             />
           )}
         </div>
