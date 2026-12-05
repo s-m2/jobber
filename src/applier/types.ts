@@ -86,6 +86,10 @@ export interface ApplyContext {
   applyUrl: string;
   /** Directory for saving screenshots / artifacts for this workspace. */
   artifactsDir: string;
+  /** Optional path to the tailored resume PDF. Falls back to `<artifactsDir>/resume.pdf`. */
+  resumePdfPath?: string;
+  /** Optional path to the cover letter text/markdown file. */
+  coverLetterPath?: string;
   /** Whether this is a dry run (fill form, screenshot, stop before submit). */
   dryRun: boolean;
   profile: CandidateProfile;

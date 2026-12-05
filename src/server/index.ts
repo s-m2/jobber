@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { registerWorkspaceRoutes } from './routes/workspaces.js';
 import { registerReviewQueueRoutes } from './routes/review-queue.js';
+import { WorkspaceManager } from '../core/workspace.js';
 import { getEnv } from '../core/config.js';
 import { seedDemoData } from './demo.js';
 
@@ -44,11 +45,21 @@ export async function createServer(options: ServerOptions = {}): Promise<{ serve
   // Health check
   server.get('/health', async () => ({ status: 'ok', timestamp: Date.now() }));
 
-  // API routes (pass demo flag to workspace routes)
-  await server.register(registerWorkspaceRoutes, { prefix: '', demo: Boolean(options.demo) });
+  // A single WorkspaceManager shared across all server routes (and closed on shutdown).
+  const manager = new WorkspaceManager({ includeExamples: true });
+  server.addHook('onClose', async () => {
+    manager.closeAll();
+  });
+
+  // API routes (pass demo flag + shared manager to workspace routes)
+  await server.register(registerWorkspaceRoutes, {
+    prefix: '',
+    demo: Boolean(options.demo),
+    manager,
+  });
 
   // Review queue routes (human review of needs_review applications)
-  await server.register(registerReviewQueueRoutes, { prefix: '' });
+  await server.register(registerReviewQueueRoutes, { prefix: '', manager });
 
   // Serve web dashboard for non-API routes (SPA fallback)
   server.setNotFoundHandler((request, reply) => {

@@ -3,22 +3,24 @@
 // ============================================================================
 //
 // Shared logic used by Greenhouse, Lever, and Ashby adapters:
-//   1. Look up job (applyUrl) and application (resumePdfPath, coverLetterPath) from DB.
-//   2. Open a camofox tab at the apply URL.
-//   3. Get ARIA snapshot and scan for CAPTCHA / login-wall blockers.
-//   4. Run the form engine to resolve contact + screening fields.
-//   5. Escalate to needs_review when required fields are unresolved.
-//   6. Fill resolved fields, upload resume PDF, fill cover letter.
+//   1. Open a camofox tab at `ctx.applyUrl`.
+//   2. Get ARIA snapshot and scan for CAPTCHA / login-wall blockers.
+//   3. Run the form engine to resolve contact + screening fields.
+//   4. Escalate to needs_review when required fields are unresolved.
+//   5. Fill resolved fields, upload resume PDF (ctx.resumePdfPath, falling back
+//      to <artifactsDir>/resume.pdf), fill cover letter (ctx.coverLetterPath).
+//   6. When `ctx.dryRun === false`, click the Submit button and capture a
+//      post-submit receipt screenshot; escalate to needs_review if no Submit
+//      button is found.
 //   7. Capture a full-page screenshot and return dry_run_ok (or applied).
 // ============================================================================
 
 import { createCamofoxClient, type CamofoxBrowserClient } from '../camofox-client.js';
 import { buildProfileAnswers, runFormEngine } from '../form-engine.js';
 import { scanSnapshotForBlockers } from '../safety.js';
-import { jobsRepo, applicationsRepo } from '../../core/db/repositories.js';
 import type { AtsAdapter } from './types.js';
 import type { ApplyContext, ApplyResult } from '../types.js';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -41,23 +43,13 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
 
   async apply(ctx: ApplyContext): Promise<ApplyResult> {
     try {
-      // --- 1. Look up job and application from DB --------------------------
+      // --- 1. Resolve apply URL and resume/cover-letter paths from context ----
 
-      const job = await jobsRepo.findById(ctx.jobId);
-      if (!job) {
-        return { outcome: 'failed', error: `Job ${ctx.jobId} not found` };
-      }
+      const applyUrl = ctx.applyUrl;
+      const resumePdfPath = ctx.resumePdfPath ?? resolve(ctx.artifactsDir, 'resume.pdf');
+      const coverLetterPath = ctx.coverLetterPath;
 
-      const application = await applicationsRepo.findById(ctx.applicationId);
-      if (!application) {
-        return { outcome: 'failed', error: `Application ${ctx.applicationId} not found` };
-      }
-
-      const applyUrl = job.applyUrl;
-      const resumePdfPath = application.resumePdfPath;
-      const coverLetterPath = application.coverLetterPath;
-
-      if (!resumePdfPath) {
+      if (!existsSync(resumePdfPath)) {
         return { outcome: 'failed', error: `No resume PDF for application ${ctx.applicationId}` };
       }
 
@@ -85,7 +77,7 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
 
           const blockers = scanSnapshotForBlockers(snapshot.elements);
           if (blockers.isCaptcha || blockers.isLoginWall) {
-            screenshotPath = await this.captureAndSave(tabId, userId, ctx.workspaceId, ctx.applicationId);
+            screenshotPath = await this.captureAndSave(tabId, userId, ctx.artifactsDir, ctx.applicationId);
             return {
               outcome: 'needs_review',
               reason: blockers.reason ?? 'Blocker detected',
@@ -107,7 +99,7 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
           // --- 5. Escalate on unresolved required fields -------------------
 
           if (formResult.pendingQuestions.length > 0) {
-            screenshotPath = await this.captureAndSave(tabId, userId, ctx.workspaceId, ctx.applicationId);
+            screenshotPath = await this.captureAndSave(tabId, userId, ctx.artifactsDir, ctx.applicationId);
             return {
               outcome: 'needs_review',
               reason: 'Unknown required fields require human review',
@@ -149,11 +141,29 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
             }
           }
 
-          // --- 9. Capture full-page receipt screenshot ---------------------
+          // --- 9. Submit (live mode only) ----------------------------------
 
-          screenshotPath = await this.captureAndSave(tabId, userId, ctx.workspaceId, ctx.applicationId);
+          if (!ctx.dryRun) {
+            const submitButton = snapshot.elements.find(
+              (e) => e.role === 'button' && /submit|apply|send application/i.test(e.name ?? '')
+            );
+            if (!submitButton) {
+              screenshotPath = await this.captureAndSave(tabId, userId, ctx.artifactsDir, ctx.applicationId);
+              return {
+                outcome: 'needs_review',
+                reason: 'Submit button not found',
+                screenshotPath,
+              };
+            }
+            await this.client.click({ tabId, userId, ref: submitButton.ref });
+            await this.client.wait({ tabId, userId, timeout: 3000 });
+          }
 
-          // --- 10. Return result ------------------------------------------
+          // --- 10. Capture full-page receipt screenshot ----------------------
+
+          screenshotPath = await this.captureAndSave(tabId, userId, ctx.artifactsDir, ctx.applicationId);
+
+          // --- 11. Return result ------------------------------------------
 
           if (ctx.dryRun) {
             return {
@@ -180,18 +190,18 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
 
   /**
    * Capture a full-page screenshot and persist it to the workspace artifacts
-   * directory under `<cwd>/data/<workspaceId>/artifacts/<applicationId>/receipt.png`.
+   * directory under `<artifactsDir>/<applicationId>/receipt.png`.
    */
   protected async captureAndSave(
     tabId: string,
     userId: string,
-    workspaceId: string,
+    artifactsDir: string,
     applicationId: string
   ): Promise<string> {
     const buffer = await this.client.screenshot({ tabId, userId, fullPage: true });
-    const artifactsDir = resolve(process.cwd(), 'data', workspaceId, 'artifacts', applicationId);
-    mkdirSync(artifactsDir, { recursive: true });
-    const filePath = resolve(artifactsDir, 'receipt.png');
+    const dir = resolve(artifactsDir, applicationId);
+    mkdirSync(dir, { recursive: true });
+    const filePath = resolve(dir, 'receipt.png');
     await writeFile(filePath, Buffer.from(buffer));
     return filePath;
   }

@@ -61,6 +61,7 @@ function makeContext(overrides: Partial<ApplyContext> = {}): ApplyContext {
     applicationId: 'app-1',
     company: 'Test Co',
     applyUrl: 'https://example.com/apply',
+    artifactsDir: '/tmp/jobber/artifacts/test-ws',
     dryRun: true,
     profile: { contact } as unknown as CandidateProfile,
     preferences: emptyPrefs,
