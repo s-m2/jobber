@@ -82,6 +82,10 @@ export interface ApplyContext {
   jobId: string;
   applicationId: string;
   company: string;
+  /** The job's apply URL (the page to navigate to). */
+  applyUrl: string;
+  /** Directory for saving screenshots / artifacts for this workspace. */
+  artifactsDir: string;
   /** Whether this is a dry run (fill form, screenshot, stop before submit). */
   dryRun: boolean;
   profile: CandidateProfile;
