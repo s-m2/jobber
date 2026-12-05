@@ -1,0 +1,27 @@
+[Unit]
+Description=Jobber Autonomous Job Application Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# User-specific environment
+EnvironmentFile=%h/.config/jobber/env
+# Working directory where jobber is installed
+WorkingDirectory=%h/jobber
+# Run the full pipeline in dry-run mode by default; set JOBBER_DRY_RUN=false to enable live applies
+ExecStart=/usr/bin/env node %h/jobber/src/cli/index.ts run --workspace us --dry-run
+# Restart on failure, but not on success (oneshot)
+Restart=on-failure
+RestartSec=5min
+# Safety limits
+NoNewPrivileges=true
+PrivateTmp=true
+# Read-only paths (except data/ and workspaces/ for runtime state)
+ReadWritePaths=%h/jobber/data %h/jobber/workspaces
+# Log to journald
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

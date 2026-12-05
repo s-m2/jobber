@@ -1,0 +1,15 @@
+# Jobber crontab example
+#
+# Install with: crontab -e
+#
+# Runs the full Jobber pipeline every day at 09:00 in dry-run mode.
+# To enable live applications, remove --dry-run (use with caution).
+#
+# Environment:
+#   OPENROUTER_API_KEY=your-key          # Required for LLM calls
+#   IMAP_US_HOST / IMAP_US_USER / IMAP_US_P# ASSWORD  # For mail sync (US workspace)
+#   JOBBER_WEBHOOK_URL / JOBBER_WEBHOOK_TYPE  # Optional notifications
+#
+# Adjust --workspace to match your workspace ID (e.g., 'us', 'eu').
+
+0 9 * * * cd /home/youruser/jobber && /usr/bin/env node src/cli/index.ts run --workspace us --dry-run >> logs/jobber-run.log 2>&1

@@ -1,0 +1,15 @@
+[Unit]
+Description=Run Jobber autonomous job application pipeline daily
+Requires=jobber.service
+
+[Timer]
+# Run every day at 09:00 local time
+OnCalendar=daily
+Persistent=true
+# Run immediately if the machine was off at the scheduled time
+RandomizedDelaySec=0
+# Unit to activate
+Unit=jobber.service
+
+[Install]
+WantedBy=timers.target
