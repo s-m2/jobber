@@ -4,6 +4,7 @@ import Database from 'better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdirSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { jobs, evaluations, applications, runs, schema } from '../core/db/schema.js';
 import { eq, isNull } from 'drizzle-orm';
@@ -26,6 +27,9 @@ export async function seedDemoData(): Promise<void> {
   for (const wsId of exampleWorkspaces) {
     try {
       const paths = resolveWorkspacePaths(wsId, PROJECT_ROOT);
+
+      // Ensure the data directory exists (better-sqlite3 does not create parent dirs)
+      mkdirSync(paths.dataDir, { recursive: true });
 
       // Open database and run migrations
       const sqlite = new Database(paths.dbPath);
