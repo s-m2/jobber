@@ -4,33 +4,34 @@
 
 @layer base {
   :root {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    /* Dracula theme: https://draculatheme.com */
+    --background: 240 15% 18%;
+    --foreground: 60 66% 96%;
 
-    --card: 222.2 47.4% 11.2%;
-    --card-foreground: 210 40% 98%;
+    --card: 240 15% 20%;
+    --card-foreground: 60 66% 96%;
 
-    --popover: 222.2 47.4% 11.2%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 240 15% 18%;
+    --popover-foreground: 60 66% 96%;
 
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 264 88% 78%;
+    --primary-foreground: 240 15% 18%;
 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 229 13% 31%;
+    --secondary-foreground: 60 66% 96%;
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 229 13% 31%;
+    --muted-foreground: 210 10% 65%;
 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 229 13% 31%;
+    --accent-foreground: 60 66% 96%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 100% 67%;
+    --destructive-foreground: 60 66% 96%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 217.2 91.2% 59.8%;
+    --border: 229 13% 31%;
+    --input: 229 13% 31%;
+    --ring: 264 88% 78%;
 
     --radius: 0.75rem;
   }

@@ -45,6 +45,7 @@ export default function App() {
   }, []);
 
   const loadWorkspaces = useCallback(async () => {
+    setError(null);
     try {
       setLoading(true);
       const data = await jobsApi.listWorkspaces();
@@ -70,6 +71,7 @@ export default function App() {
 
   const loadJobs = useCallback(async () => {
     if (!activeWorkspaceId) return;
+    setError(null);
     try {
       const data = await jobsApi.listJobs(activeWorkspaceId, {
         status: filters.status || undefined,
