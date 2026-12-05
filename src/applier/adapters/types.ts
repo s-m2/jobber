@@ -1,19 +1,23 @@
 // ============================================================================
-// Applier Adapters — Shared Types
+// Applier Adapters — ATS Adapter Interface
 // ============================================================================
 //
-// Defines the `AtsAdapter` contract implemented by every ATS-specific adapter
-// (Greenhouse, Lever, Ashby, Generic, ...). Adapters are registered by the
-// apply pipeline and selected via `canHandle(url)`.
+// Defines the AtsAdapter contract implemented by Greenhouse, Lever, and Ashby
+// adapters. Each adapter handles a specific ATS domain, fills application forms
+// via the form engine, uploads the tailored resume PDF, captures a receipt
+// screenshot, and stops before Submit when dryRun is true.
 // ============================================================================
 
 import type { ApplyContext, ApplyResult } from '../types.js';
 
 /**
- * Contract for an ATS (Applicant Tracking System) adapter.
+ * An ATS-specific application adapter.
  *
- * Each adapter owns a specific `atsType` (e.g. 'greenhouse', 'lever', 'generic')
- * and decides via `canHandle(url)` whether it can apply to a given URL.
+ * Implementations must:
+ *   - Declare their `atsType` (e.g. 'greenhouse', 'lever', 'ashby').
+ *   - Implement `canHandle(url)` to match their ATS domain.
+ *   - Implement `apply(ctx)` to fill the form, upload the resume, and return
+ *     an ApplyResult (applied / dry_run_ok / needs_review / failed).
  */
 export interface AtsAdapter {
   readonly atsType: string;
