@@ -38,8 +38,11 @@ interface NeedsReviewPayload {
   pendingQuestions?: PendingQuestion[];
 }
 
-export async function registerReviewQueueRoutes(app: FastifyInstance) {
-  const manager = new WorkspaceManager({ includeExamples: true });
+export async function registerReviewQueueRoutes(
+  app: FastifyInstance,
+  opts?: { manager?: WorkspaceManager }
+) {
+  const manager = opts?.manager ?? new WorkspaceManager({ includeExamples: true });
 
   // GET /api/workspaces/:ws/review-queue - List needs_review applications enriched with job + payload
   app.get('/api/workspaces/:ws/review-queue', async (request, reply) => {

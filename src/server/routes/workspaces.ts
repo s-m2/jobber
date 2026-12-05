@@ -44,8 +44,11 @@ function getContentType(filename: string): string {
   }
 }
 
-export async function registerWorkspaceRoutes(app: FastifyInstance, opts?: { demo?: boolean }) {
-  const manager = new WorkspaceManager({ includeExamples: true });
+export async function registerWorkspaceRoutes(
+  app: FastifyInstance,
+  opts?: { demo?: boolean; manager?: WorkspaceManager }
+) {
+  const manager = opts?.manager ?? new WorkspaceManager({ includeExamples: true });
 
   // GET /api/workspaces - List workspaces with aggregate funnel stats
   app.get('/api/workspaces', async (request, reply) => {

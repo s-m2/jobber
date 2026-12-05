@@ -11,11 +11,6 @@ import type { ApplyContext } from '../src/applier/types.js';
 import type { AriaSnapshot, AriaElement, PendingQuestion } from '../src/applier/types.js';
 import type { CamofoxBrowserClient } from '../src/applier/camofox-client.js';
 
-vi.mock('../src/core/db/repositories.js', () => ({
-  jobsRepo: { findById: vi.fn() },
-  applicationsRepo: { findById: vi.fn() },
-}));
-
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn(),
   writeFile: vi.fn(),
@@ -23,19 +18,18 @@ vi.mock('node:fs/promises', () => ({
 
 vi.mock('node:fs', () => ({
   mkdirSync: vi.fn(),
+  existsSync: vi.fn(() => true),
 }));
 
 import { GreenhouseAdapter } from '../src/applier/adapters/greenhouse.js';
 import { LeverAdapter } from '../src/applier/adapters/lever.js';
 import { AshbyAdapter } from '../src/applier/adapters/ashby.js';
-import { jobsRepo, applicationsRepo } from '../src/core/db/repositories.js';
 import { readFile, writeFile } from 'node:fs/promises';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 
-const mockJobsFindById = vi.mocked(jobsRepo.findById);
-const mockAppsFindById = vi.mocked(applicationsRepo.findById);
 const mockReadFile = vi.mocked(readFile);
 const mockWriteFile = vi.mocked(writeFile);
+const mockExistsSync = vi.mocked(existsSync);
 vi.mocked(mkdirSync).mockReturnValue(undefined);
 
 // ---------------------------------------------------------------------------
@@ -79,6 +73,9 @@ const baseContext: ApplyContext = {
   jobId: 'job-1',
   applicationId: 'app-1',
   company: 'Test Co',
+  applyUrl: 'https://boards.greenhouse.io/stripe/jobs/4123456',
+  artifactsDir: '/data/test-ws/artifacts',
+  resumePdfPath: '/data/test-ws/artifacts/app-1/resume.pdf',
   dryRun: true,
   profile: {
     contact: {
@@ -91,18 +88,6 @@ const baseContext: ApplyContext = {
   preferences: {} as unknown as NonNullable<ApplyContext['preferences']>,
   qaMemory: [],
 };
-
-function setUpSuccess() {
-  mockJobsFindById.mockResolvedValue({
-    id: 'job-1',
-    applyUrl: 'https://boards.greenhouse.io/stripe/jobs/4123456',
-  } as any);
-  mockAppsFindById.mockResolvedValue({
-    id: 'app-1',
-    resumePdfPath: '/data/test-ws/artifacts/app-1/resume.pdf',
-    coverLetterPath: null,
-  } as any);
-}
 
 // ---------------------------------------------------------------------------
 // canHandle
@@ -183,10 +168,10 @@ describe('apply — dry run success', () => {
     vi.clearAllMocks();
     mockReadFile.mockResolvedValue('');
     mockWriteFile.mockResolvedValue(undefined);
+    mockExistsSync.mockReturnValue(true);
   });
 
   it('fills contact fields, uploads resume, captures screenshot, returns dry_run_ok', async () => {
-    setUpSuccess();
     const client = createMockClient(
       snapshot([
         element({ ref: 'e1', name: 'First name' }),
@@ -208,16 +193,6 @@ describe('apply — dry run success', () => {
   });
 
   it('works for Lever adapter', async () => {
-    mockJobsFindById.mockResolvedValue({
-      id: 'job-1',
-      applyUrl: 'https://jobs.lever.co/vercel/abc123-def456',
-    } as any);
-    mockAppsFindById.mockResolvedValue({
-      id: 'app-1',
-      resumePdfPath: '/data/test-ws/artifacts/app-1/resume.pdf',
-      coverLetterPath: null,
-    } as any);
-
     const client = createMockClient(
       snapshot([
         element({ ref: 'e1', name: 'First name' }),
@@ -227,23 +202,17 @@ describe('apply — dry run success', () => {
     );
     const adapter = new LeverAdapter(client);
 
-    const result = await adapter.apply({ ...baseContext, dryRun: true });
+    const result = await adapter.apply({
+      ...baseContext,
+      dryRun: true,
+      applyUrl: 'https://jobs.lever.co/vercel/abc123-def456',
+    });
 
     expect(result.outcome).toBe('dry_run_ok');
     expect((result as { receiptScreenshotPath: string }).receiptScreenshotPath).toBeDefined();
   });
 
   it('works for Ashby adapter', async () => {
-    mockJobsFindById.mockResolvedValue({
-      id: 'job-1',
-      applyUrl: 'https://jobs.ashbyhq.com/openai/xyz789',
-    } as any);
-    mockAppsFindById.mockResolvedValue({
-      id: 'app-1',
-      resumePdfPath: '/data/test-ws/artifacts/app-1/resume.pdf',
-      coverLetterPath: null,
-    } as any);
-
     const client = createMockClient(
       snapshot([
         element({ ref: 'e1', name: 'First name' }),
@@ -253,7 +222,11 @@ describe('apply — dry run success', () => {
     );
     const adapter = new AshbyAdapter(client);
 
-    const result = await adapter.apply({ ...baseContext, dryRun: true });
+    const result = await adapter.apply({
+      ...baseContext,
+      dryRun: true,
+      applyUrl: 'https://jobs.ashbyhq.com/openai/xyz789',
+    });
 
     expect(result.outcome).toBe('dry_run_ok');
     expect((result as { receiptScreenshotPath: string }).receiptScreenshotPath).toBeDefined();
@@ -267,7 +240,7 @@ describe('apply — dry run success', () => {
 describe('apply — needs_review on CAPTCHA', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    setUpSuccess();
+    mockExistsSync.mockReturnValue(true);
   });
 
   it('escalates to needs_review when CAPTCHA detected', async () => {
@@ -308,7 +281,7 @@ describe('apply — needs_review on CAPTCHA', () => {
 describe('apply — needs_review on pending questions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    setUpSuccess();
+    mockExistsSync.mockReturnValue(true);
   });
 
   it('returns needs_review with pending questions for unresolved required fields', async () => {
@@ -336,50 +309,77 @@ describe('apply — needs_review on pending questions', () => {
 describe('apply — failed', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockExistsSync.mockReturnValue(true);
   });
 
-  it('returns failed when job is not found', async () => {
-    mockJobsFindById.mockResolvedValue(undefined);
+  it('returns failed when the resume PDF does not exist', async () => {
+    mockExistsSync.mockReturnValue(false);
     const client = createMockClient(snapshot([]));
     const adapter = new GreenhouseAdapter(client);
 
-    const result = await adapter.apply(baseContext);
-
-    expect(result.outcome).toBe('failed');
-    expect((result as { error?: string }).error).toContain('not found');
-  });
-
-  it('returns failed when application is not found', async () => {
-    mockJobsFindById.mockResolvedValue({
-      id: 'job-1',
-      applyUrl: 'https://boards.greenhouse.io/stripe/jobs/4123456',
-    } as any);
-    mockAppsFindById.mockResolvedValue(undefined);
-    const client = createMockClient(snapshot([]));
-    const adapter = new GreenhouseAdapter(client);
-
-    const result = await adapter.apply(baseContext);
-
-    expect(result.outcome).toBe('failed');
-  });
-
-  it('returns failed when no resume PDF path', async () => {
-    mockJobsFindById.mockResolvedValue({
-      id: 'job-1',
-      applyUrl: 'https://boards.greenhouse.io/stripe/jobs/4123456',
-    } as any);
-    mockAppsFindById.mockResolvedValue({
-      id: 'app-1',
-      resumePdfPath: null,
-      coverLetterPath: null,
-    } as any);
-    const client = createMockClient(snapshot([]));
-    const adapter = new GreenhouseAdapter(client);
-
-    const result = await adapter.apply(baseContext);
+    const result = await adapter.apply({ ...baseContext, resumePdfPath: undefined });
 
     expect(result.outcome).toBe('failed');
     expect((result as { error?: string }).error).toContain('No resume PDF');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// apply — live (dryRun=false)
+// ---------------------------------------------------------------------------
+
+describe('apply — live (dryRun=false)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockReadFile.mockResolvedValue('');
+    mockWriteFile.mockResolvedValue(undefined);
+    mockExistsSync.mockReturnValue(true);
+  });
+
+  it('clicks Submit before returning applied when dryRun is false', async () => {
+    const client = createMockClient(
+      snapshot([
+        element({ ref: 'e1', name: 'First name' }),
+        element({ ref: 'e2', name: 'Email' }),
+        element({ ref: 'e5', type: 'file', name: 'Resume' }),
+        element({ ref: 'e6', role: 'button', name: 'Submit Application' }),
+      ])
+    );
+    const adapter = new GreenhouseAdapter(client);
+
+    const result = await adapter.apply({ ...baseContext, dryRun: false });
+
+    expect(result.outcome).toBe('applied');
+    expect(client.click).toHaveBeenCalledWith({
+      tabId: 'tab-1',
+      userId: 'agent-test-ws',
+      ref: 'e6',
+    });
+    expect(client.wait).toHaveBeenCalledWith({
+      tabId: 'tab-1',
+      userId: 'agent-test-ws',
+      timeout: 3000,
+    });
+    expect((result as { receiptScreenshotPath: string }).receiptScreenshotPath).toBeDefined();
+    expect((result as { submittedAnswers?: Record<string, string> }).submittedAnswers).toBeDefined();
+  });
+
+  it('escalates to needs_review when no submit button is found in live mode', async () => {
+    const client = createMockClient(
+      snapshot([
+        element({ ref: 'e1', name: 'First name' }),
+        element({ ref: 'e2', name: 'Email' }),
+        element({ ref: 'e5', type: 'file', name: 'Resume' }),
+      ])
+    );
+    const adapter = new GreenhouseAdapter(client);
+
+    const result = await adapter.apply({ ...baseContext, dryRun: false });
+
+    expect(result.outcome).toBe('needs_review');
+    expect((result as { reason?: string }).reason).toBe('Submit button not found');
+    expect((result as { screenshotPath?: string }).screenshotPath).toBeDefined();
+    expect(client.click).not.toHaveBeenCalled();
   });
 });
 
