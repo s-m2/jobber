@@ -172,42 +172,42 @@
 
 // --- HEADER ---
 #let c = resume-data.contact
-align(center)[
-  text(size: 24pt, weight: 700, fill: primary-color)[#c.fullName]
-  v(4pt)
-  if c.headline != none {
+#align(center)[
+  #text(size: 24pt, weight: 700, fill: primary-color)[#c.fullName]
+  #v(4pt)
+  #if c.headline != none {
     text(size: 12pt, fill: secondary-color, weight: 500)[#c.headline]
     v(6pt)
   }
-  text(size: 10pt, fill: secondary-color)[
+  #text(size: 10pt, fill: secondary-color)[
     #c.location
-    if c.phone != none { " | " #c.phone }
-    if c.email != none { " | " link("mailto:" + c.email)[#c.email] }
-    if c.linkedin != none { " | " link(c.linkedin)[LinkedIn] }
-    if c.github != none { " | " link(c.github)[GitHub] }
+    #if c.phone != none { " | " + c.phone }
+    #if c.email != none { " | " + link("mailto:" + c.email)[#c.email] }
+    #if c.linkedin != none { " | " + link(c.linkedin)[LinkedIn] }
+    #if c.github != none { " | " + link(c.github)[GitHub] }
   ]
-  v(4pt)
-  if c.citizenship.len() > 0 or c.workAuthorization.us.len() > 0 or c.workAuthorization.eu.len() > 0 {
+  #v(4pt)
+  #if c.citizenship.len() > 0 or c.workAuthorization.us.len() > 0 or c.workAuthorization.eu.len() > 0 {
     text(size: 9pt, fill: muted-color)[
-      if c.citizenship.len() > 0 { "Citizenship: " + c.citizenship.join(", ") }
-      if c.workAuthorization.us.len() > 0 { " | US Work Auth: " + c.workAuthorization.us.join(", ") }
-      if c.workAuthorization.eu.len() > 0 { " | EU Work Auth: " + c.workAuthorization.eu.join(", ") }
+      #if c.citizenship.len() > 0 { "Citizenship: " + c.citizenship.join(", ") }
+      #if c.workAuthorization.us.len() > 0 { " | US Work Auth: " + c.workAuthorization.us.join(", ") }
+      #if c.workAuthorization.eu.len() > 0 { " | EU Work Auth: " + c.workAuthorization.eu.join(", ") }
     ]
     v(4pt)
   }
-  line(length: 100%, stroke: 1pt + accent-color)
-  v(12pt)
+  #line(length: 100%, stroke: 1pt + accent-color)
+  #v(12pt)
 ]
 
 // --- SUMMARY ---
-if resume-data.summary != "" {
+#if resume-data.summary != "" {
   section-title("PROFESSIONAL SUMMARY")
   text(size: 10.5pt)[#resume-data.summary]
   v(12pt)
 }
 
 // --- EXPERIENCE ---
-if resume-data.experience.len() > 0 {
+#if resume-data.experience.len() > 0 {
   section-title("EXPERIENCE")
   for exp in resume-data.experience {
     entry-header(
@@ -223,7 +223,7 @@ if resume-data.experience.len() > 0 {
 }
 
 // --- EDUCATION ---
-if resume-data.education.len() > 0 {
+#if resume-data.education.len() > 0 {
   section-title("EDUCATION")
   for edu in resume-data.education {
     let date-range = if edu.endDate != none and edu.endDate != "" {
@@ -246,7 +246,7 @@ if resume-data.education.len() > 0 {
 }
 
 // --- SKILLS ---
-if resume-data.skills.languages.len() > 0 or resume-data.skills.frontend.len() > 0 or resume-data.skills.backend.len() > 0 or resume-data.skills.databases.len() > 0 or resume-data.skills.cloudDevOps.len() > 0 or resume-data.skills.testing.len() > 0 or resume-data.skills.architecture.len() > 0 or resume-data.skills.other.len() > 0 {
+#if resume-data.skills.languages.len() > 0 or resume-data.skills.frontend.len() > 0 or resume-data.skills.backend.len() > 0 or resume-data.skills.databases.len() > 0 or resume-data.skills.cloudDevOps.len() > 0 or resume-data.skills.testing.len() > 0 or resume-data.skills.architecture.len() > 0 or resume-data.skills.other.len() > 0 {
   section-title("TECHNICAL SKILLS")
   skill-group("Languages", resume-data.skills.languages)
   skill-group("Frontend", resume-data.skills.frontend)
@@ -261,14 +261,14 @@ if resume-data.skills.languages.len() > 0 or resume-data.skills.frontend.len() >
 
 // --- PROJECTS ---
 #let projects-content = render-projects(resume-data.projects)
-if projects-content != none {
+#if projects-content != none {
   section-title("SELECTED PROJECTS")
   projects-content
 }
 
 // --- LANGUAGES ---
 #let languages-content = render-languages(resume-data.languages)
-if languages-content != none {
+#if languages-content != none {
   section-title("LANGUAGES")
   languages-content
 }

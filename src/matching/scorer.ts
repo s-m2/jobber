@@ -33,7 +33,7 @@ const ScoringRubricSchema = z.object({
 
 const ScoringOutputSchema = z.object({
   rubric: ScoringRubricSchema,
-  rationale: z.string().min(1).max(500),
+  rationale: z.string().min(1).max(1000),
 });
 
 type ScoringOutput = z.infer<typeof ScoringOutputSchema>;
@@ -110,11 +110,13 @@ export class JobScorer {
 
     const result = await this.llm.call<ScoringOutput>({
       schema: ScoringOutputSchema,
-      systemPrompt: 'You are an expert technical recruiter. Output only valid JSON.',
+      systemPrompt: `You are an expert technical recruiter. Output only valid JSON matching this exact schema: { "rubric": { "skills": number 0-20, "seniority": number 0-20, "domain": number 0-20, "contractFit": number 0-20, "timezoneFit": number 0-20 }, "rationale": "concise string, max 500 characters" }. Keep the rationale under 500 characters total. No other keys, no markdown fences.
+
+Example rationale: "Strong React and TypeScript skills match requirements. Senior title aligns with target titles. B2B contract is authorized. US timezone overlap is good."`,
       userPrompt: prompt,
       tier: 'fast',
       temperature: 0.1,
-      maxTokens: 1024,
+      maxTokens: 4096,
     });
 
     const rubric: ScoringRubric = {
@@ -129,7 +131,7 @@ export class JobScorer {
     return {
       score: Math.min(100, Math.max(0, totalScore)),
       rubric,
-      rationale: result.data.rationale,
+      rationale: result.data.rationale.slice(0, 500),
       tokensUsed: result.usage.totalTokens,
       costUsd: result.usage.estimatedCostUsd,
     };
@@ -141,12 +143,44 @@ export class JobScorer {
     prefs: Preferences
   ): Promise<Map<string, ScoringResult>> {
     const results = new Map<string, ScoringResult>();
+    const total = jobs.length;
+    let completed = 0;
+
+    const isTTY = process.stdout.isTTY;
+    const spinnerFrames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+    let spinnerIdx = 0;
+    let spinnerInterval: NodeJS.Timeout | null = null;
+
+    const startSpinner = () => {
+      if (!isTTY) return;
+      spinnerInterval = setInterval(() => {
+        spinnerIdx = (spinnerIdx + 1) % spinnerFrames.length;
+        process.stdout.write(`\r\x1b[K${spinnerFrames[spinnerIdx]} Scoring: ${completed}/${total}`);
+      }, 100);
+    };
+
+    const stopSpinner = () => {
+      if (!isTTY || !spinnerInterval) return;
+      clearInterval(spinnerInterval);
+      spinnerInterval = null;
+      process.stdout.write('\r\x1b[K');
+    };
+
+    startSpinner();
 
     for (const job of jobs) {
       try {
-        results.set(job.id, await this.score(job, prefs));
+        const result = await this.score(job, prefs);
+        completed++;
+        stopSpinner();
+        console.log(`${job.id} scored: ${result.score}`);
+        startSpinner();
+        results.set(job.id, result);
       } catch (error) {
-        console.error(`[Scorer] Failed to score job ${job.id}:`, error);
+        completed++;
+        stopSpinner();
+        console.log(`${job.id} scored: 0 (failed)`);
+        startSpinner();
         results.set(job.id, {
           score: 0,
           rubric: { skills: 0, seniority: 0, domain: 0, contractFit: 0, timezoneFit: 0 },
@@ -155,6 +189,7 @@ export class JobScorer {
       }
     }
 
+    stopSpinner();
     return results;
   }
 }

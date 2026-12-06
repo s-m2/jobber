@@ -247,6 +247,7 @@ async function cmdScore(
 
     const scorer = createScorer(ctx);
 
+    console.log(`Scoring ${jobsList.length} job(s)...`);
     const results = await scorer.scoreBatch(jobsList, ctx.preferences);
 
     let scored = 0;
@@ -319,7 +320,8 @@ async function cmdTailor(
     let jobsToTailor: Job[] = [];
 
     if (args.shortlisted) {
-      const evaluations = await repos.evaluationsRepo.findPassed();
+      const minScore = 70;
+      const evaluations = await repos.evaluationsRepo.findPassed(minScore);
       const jobIds = evaluations.map(e => e.jobId);
       const foundJobs = await Promise.all(jobIds.map(id => repos.jobsRepo.findById(id)));
       jobsToTailor = foundJobs.filter((j): j is Job => j !== undefined);
@@ -346,6 +348,12 @@ async function cmdTailor(
 
     for (const job of jobsToTailor) {
       try {
+        const existingTailored = await repos.applicationsRepo.findByJobId(job.id);
+        if (existingTailored?.status === 'tailored') {
+          console.log(`⏭️  Skip tailor: ${job.title} @ ${job.company} (already tailored)`);
+          continue;
+        }
+
         const jobDesc: JobDescription = {
           title: job.title,
           company: job.company,

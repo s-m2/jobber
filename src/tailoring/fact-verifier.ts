@@ -18,7 +18,7 @@ export const FactCheckResultSchema = z.object({
         'bullet_hallucination',
         'technology_hallucination',
       ]),
-      severity: z.enum(['error', 'warning']),
+      severity: z.string().optional(),
       field: z.string(),
       expected: z.string(),
       found: z.string(),
@@ -93,6 +93,7 @@ function verifyDates(
       const endMatch =
         (exp.endDate === undefined && allowed.endDate === undefined && allowed.isCurrent) ||
         (exp.endDate !== undefined &&
+          exp.endDate !== null &&
           allowed.endDate !== undefined &&
           normalizeDateForCompare(exp.endDate) === normalizeDateForCompare(allowed.endDate)) ||
         (exp.endDate === undefined && allowed.isCurrent);
@@ -449,9 +450,9 @@ async function llmVerifyBullets(
     issues: z.array(
       z.object({
         company: z.string(),
-        bulletIndex: z.number(),
-        issue: z.string(),
-        severity: z.enum(['error', 'warning']),
+        bulletIndex: z.number().optional(),
+        issue: z.string().optional(),
+        severity: z.string().optional(),
       })
     ),
   });
@@ -466,14 +467,18 @@ async function llmVerifyBullets(
       maxTokens: 2000,
     });
 
-    return result.data.issues.map((i) => ({
-      type: 'bullet_hallucination' as const,
-      severity: i.severity,
-      field: `experience[${tailored.experience.findIndex((e) => e.company === i.company)}].bullets[${i.bulletIndex}]`,
-      expected: 'Original CV bullet',
-      found: tailored.experience.find((e) => e.company === i.company)?.bullets[i.bulletIndex] ?? '',
-      message: i.issue,
-    }));
+    return result.data.issues.map((i) => {
+      const idx = i.bulletIndex ?? 0;
+      const exp = tailored.experience.find((e) => e.company === i.company);
+      return {
+        type: 'bullet_hallucination' as const,
+        severity: i.severity,
+        field: `experience[${tailored.experience.findIndex((e) => e.company === i.company)}].bullets[${idx}]`,
+        expected: 'Original CV bullet',
+        found: exp?.bullets[idx] ?? '',
+        message: i.issue ?? 'Hallucinated bullet',
+      };
+    });
   } catch (error) {
     console.warn('LLM bullet verification failed:', (error as Error).message);
     return [];
