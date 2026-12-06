@@ -1,10 +1,3 @@
-// ============================================================================
-// Discovery — Dice Source (Track A: us_remote, C2C / 1099 / contract)
-// ============================================================================
-//
-// Discovers contract/C2C/1099 tech roles from Dice (dice.com).
-// Tries the Dice job search API first, falls back to camofox-browser scraping.
-// ============================================================================
 
 import type { JobSource, RawJobPosting, ContractType, RemotePolicy } from '../types.js';
 import type { Preferences } from '../../core/config.js';
@@ -83,8 +76,8 @@ async function waitForTabReady(tabId: string, timeout = 30000): Promise<void> {
           return;
         }
       }
-    } catch {
-      // Ignore errors, keep waiting
+    } catch (_err) {
+      void _err;
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -115,7 +108,7 @@ async function closeTab(tabId: string): Promise<void> {
   });
 }
 
-/** Map a Dice employment type string to a ContractType. */
+
 export function mapEmploymentType(type: string): ContractType | null {
   const normalized = type.toLowerCase().replace(/[\s\-_]/g, '');
   const mapping: Record<string, ContractType> = {
@@ -157,7 +150,6 @@ export class DiceSource implements JobSource {
 
     const allPostings: RawJobPosting[] = [];
 
-    // Try the Dice API first (may be blocked/require auth)
     try {
       const apiPostings = await this.fetchFromApi(targetTitles, contractTypes);
       allPostings.push(...apiPostings);
@@ -167,7 +159,6 @@ export class DiceSource implements JobSource {
       allPostings.push(...browserPostings);
     }
 
-    // Deduplicate by externalId
     const seen = new Set<string>();
     return allPostings.filter((p) => {
       if (seen.has(p.externalId)) return false;
@@ -261,7 +252,7 @@ export class DiceSource implements JobSource {
         }
       }
       if (contractTypes.length === 0) {
-        contractTypes.push('c2c'); // Default for Dice contract roles
+        contractTypes.push('c2c'); 
       }
 
       const loc = job.location;
@@ -329,7 +320,6 @@ export class DiceSource implements JobSource {
       const location = job.location || 'Remote, US';
       const remotePolicy = normalizeRemotePolicy(location);
 
-      // Parse salary string if present
       let salaryMin: number | null = null;
       let salaryMax: number | null = null;
       let salaryCurrency: string | null = null;

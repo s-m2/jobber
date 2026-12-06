@@ -34,10 +34,8 @@ export function JobInspector({
   onClose,
   onJobUpdated,
 }: JobInspectorProps) {
-  if (!job) return null;
-
-  const application = job.application;
-  const evaluation = job.evaluation;
+  const application = job?.application ?? null;
+  const evaluation = job?.evaluation;
   const [currentStatus, setCurrentStatus] = useState(
     application?.status ?? 'discovered'
   );
@@ -65,28 +63,30 @@ export function JobInspector({
     }
   }, [application, workspaceId, currentStatus, notes, onJobUpdated]);
 
+  if (!job) return null;
+
   const statusOptions = Object.values(STATUS_GROUPS).flat();
 
   return (
     <>
-      {/* Backdrop */}
+      {}
       <div
         className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-40 flex items-center justify-center"
         onClick={onClose}
       >
-        {/* Close on backdrop click only (not inner panel) */}
+        {}
         <div
           className="absolute inset-0"
           onClick={(e) => e.stopPropagation()}
         />
       </div>
 
-      {/* Slide-over panel */}
+      {}
       <div
         className="fixed inset-y-0 right-0 z-50 w-full max-w-2xl bg-background border-l border-border flex flex-col shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
+        {}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-background/50">
           <div className="flex items-center gap-3">
             <button
@@ -128,9 +128,9 @@ export function JobInspector({
           </div>
         </div>
 
-        {/* Scrollable content */}
+        {}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Title */}
+          {}
           <div>
             <h1 className="text-xl font-bold text-foreground mb-1">{job.title}</h1>
             <p className="text-sm text-muted-foreground">
@@ -138,7 +138,7 @@ export function JobInspector({
             </p>
           </div>
 
-          {/* JD Markdown */}
+          {}
           <div className="rounded-xl border border-border bg-secondary/30 overflow-hidden">
             <div className="px-4 py-3 border-b border-border bg-secondary/50 flex items-center justify-between">
               <h3 className="font-semibold text-sm">Job Description</h3>
@@ -164,7 +164,7 @@ export function JobInspector({
             </div>
           </div>
 
-          {/* Eligibility & Score */}
+          {}
           {evaluation && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-xl border border-border bg-secondary/30 p-4">
@@ -231,10 +231,10 @@ export function JobInspector({
             </div>
           )}
 
-          {/* Artifacts */}
+          {}
           <ArtifactViewer job={job} application={application} workspaceId={workspaceId} />
 
-          {/* Status Editor */}
+          {}
           {application && (
             <div className="rounded-xl border border-border bg-secondary/30 p-4">
               <div className="flex items-center justify-between mb-3">
@@ -309,12 +309,12 @@ export function JobInspector({
             </div>
           )}
 
-          {/* Event Timeline */}
+          {}
           <div className="rounded-xl border border-border bg-secondary/30 p-4">
             <h3 className="font-semibold text-sm mb-3">Event Timeline</h3>
             {job.application && (
               <div className="space-y-4">
-                {/* We don't have events in the inspector payload by default; show application milestone */}
+                {}
                 <div className="flex items-start gap-3">
                   <div className="w-2 h-2 rounded-full bg-primary mt-1 shrink-0" />
                   <div className="flex-1">
@@ -336,7 +336,7 @@ export function JobInspector({
           </div>
         </div>
 
-        {/* Footer */}
+        {}
         <div className="px-6 py-4 border-t border-border bg-background/50 flex justify-end gap-2">
           <button
             onClick={onClose}
@@ -371,7 +371,6 @@ function ExternalLinkIcon({ className }: { className?: string }) {
   );
 }
 
-// Simple markdown to HTML for JD rendering
 function markdownToHtml(md: string): string {
   return md
     .replace(/^### (.*$)/gim, '<h3>$1</h3>')

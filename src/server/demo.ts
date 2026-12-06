@@ -15,10 +15,7 @@ const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '../..');
 const MIGRATIONS_FOLDER = resolve(PROJECT_ROOT, 'drizzle');
 
-/**
- * Seed realistic anonymized sample data into example-us and example-eu workspaces.
- * Idempotent: only seeds if the jobs table is empty.
- */
+
 export async function seedDemoData(): Promise<void> {
   console.log('🎭 Demo mode: seeding example workspaces...');
 
@@ -28,10 +25,8 @@ export async function seedDemoData(): Promise<void> {
     try {
       const paths = resolveWorkspacePaths(wsId, PROJECT_ROOT);
 
-      // Ensure the data directory exists (better-sqlite3 does not create parent dirs)
       mkdirSync(paths.dataDir, { recursive: true });
 
-      // Open database and run migrations
       const sqlite = new Database(paths.dbPath);
       sqlite.pragma('journal_mode = WAL');
       sqlite.pragma('foreign_keys = ON');
@@ -40,7 +35,6 @@ export async function seedDemoData(): Promise<void> {
       await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
       console.log(`   ✓ Migrations applied for ${wsId}`);
 
-      // Check if jobs table is already populated
       const existingJobs = await db.select({ count: sql`count(*)` }).from(jobs).get();
       const jobCount = existingJobs ? Number(existingJobs.count) : 0;
       if (jobCount > 0) {
@@ -49,10 +43,8 @@ export async function seedDemoData(): Promise<void> {
         continue;
       }
 
-      // Seed sample jobs
       await seedSampleJobs(db, wsId);
 
-      // Seed sample evaluations, applications, and runs
       await seedSampleEvaluations(db);
       await seedSampleApplications(db);
       await seedSampleRuns(db);
@@ -398,9 +390,8 @@ async function seedSampleEvaluations(db: ReturnType<typeof drizzle>): Promise<vo
   const allJobs = await db.select().from(jobs).all();
 
   for (const job of allJobs) {
-    // Generate realistic scores based on track
     const baseScore = job.track === 'us_remote' ? 75 : 70;
-    const variance = Math.floor(Math.random() * 20) - 10; // -10 to +10
+    const variance = Math.floor(Math.random() * 20) - 10; 
     const score = Math.max(40, Math.min(98, baseScore + variance));
 
     let verdict: 'pass' | 'borderline' | 'reject';
@@ -450,7 +441,6 @@ async function seedSampleApplications(db: ReturnType<typeof drizzle>): Promise<v
     const evaluation = evalByJob.get(job.id);
     if (!evaluation || evaluation.eligibilityVerdict === 'reject') continue;
 
-    // ~70% chance of having an application for passed jobs
     if (Math.random() > 0.7) continue;
 
     const statusIndex = Math.floor(Math.random() * statuses.length);

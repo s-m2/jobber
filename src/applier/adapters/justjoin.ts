@@ -1,11 +1,3 @@
-// ============================================================================
-// Applier — JustJoin.it Adapter (Track B: pl_eu_english, B2B/UoP)
-// ============================================================================
-//
-// Implements the AtsAdapter interface for JustJoin.it (justjoin.it).
-// Supports dry-run (fill form, screenshot, stop before Submit) and escalates
-// to needs_review on CAPTCHAs, login walls, or unresolved required fields.
-// ============================================================================
 
 import type {
   ApplyContext,
@@ -20,7 +12,7 @@ import { resolveWorkspacePaths } from '../../core/workspace.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-/** JustJoin.it application domain. */
+
 const JUSTJOIN_DOMAIN = 'justjoin.it';
 
 export class JustJoinAdapter {
@@ -34,24 +26,12 @@ export class JustJoinAdapter {
     this.client = client ?? createCamofoxClient();
   }
 
-  /** Returns true when the URL points at a JustJoin.it application page. */
+  
   canHandle(url: string): boolean {
     return url.toLowerCase().includes(JUSTJOIN_DOMAIN);
   }
 
-  /**
-   * Apply to a job on JustJoin.it.
-   *
-   * Flow:
-   *   1. Open a camofox tab at `ctx.applyUrl` and wait for the page to load.
-   *   2. Snapshot the ARIA tree and scan for CAPTCHA / login-wall blockers.
-   *   3. Run the form engine to resolve fields from profile / qaMemory.
-   *   4. Type resolved answers into their fields.
-   *   5. Capture a full-page screenshot before Submit.
-   *   6. If dryRun -> return dry_run_ok (never click Submit).
-   *   7. If not dryRun and required fields are unresolved -> needs_review.
-   *   8. If not dryRun and fully resolved -> click Submit, capture receipt, return applied.
-   */
+  
   async apply(ctx: ApplyContext): Promise<ApplyResult> {
     return this.client.withTab(
       { userId: this.userId, sessionKey: this.sessionKey, url: ctx.applyUrl },
@@ -61,7 +41,6 @@ export class JustJoinAdapter {
 
         const snapshot = await this.client.snapshot({ tabId, userId: this.userId });
 
-        // --- Blocker detection: CAPTCHA / login wall -> needs_review -------
         const blocker = scanSnapshotForBlockers(snapshot.elements);
         if (blocker.isCaptcha || blocker.isLoginWall) {
           const screenshotPath = await this.captureScreenshot(tabId, ctx, 'blocker');
@@ -72,7 +51,6 @@ export class JustJoinAdapter {
           };
         }
 
-        // --- Form filling --------------------------------------------------
         const formResult = runFormEngine(snapshot, ctx.profile.contact, ctx.qaMemory, []);
 
         for (const mapping of formResult.mappings) {
@@ -86,7 +64,6 @@ export class JustJoinAdapter {
           }
         }
 
-        // --- Screenshot before Submit -------------------------------------
         const screenshotPath = await this.captureScreenshot(tabId, ctx, 'receipt');
 
         if (ctx.dryRun) {
@@ -102,7 +79,6 @@ export class JustJoinAdapter {
           };
         }
 
-        // --- Live apply: all required fields must be resolved -------------
         if (!formResult.fullyResolved) {
           return {
             outcome: 'needs_review',
@@ -112,7 +88,6 @@ export class JustJoinAdapter {
           };
         }
 
-        // --- Submit --------------------------------------------------------
         const submitRef = this.findSubmitButton(snapshot);
         if (submitRef) {
           await this.client.click({ tabId, userId: this.userId, ref: submitRef });
@@ -137,7 +112,7 @@ export class JustJoinAdapter {
     );
   }
 
-  /** Heuristically locate a submit/apply button in the ARIA snapshot. */
+  
   private findSubmitButton(snapshot: AriaSnapshot): string | undefined {
     for (const el of snapshot.elements) {
       if (el.role !== 'button') continue;
@@ -154,7 +129,7 @@ export class JustJoinAdapter {
     return undefined;
   }
 
-  /** Capture a full-page screenshot and persist it to the workspace artifacts dir. */
+  
   private async captureScreenshot(
     tabId: string,
     ctx: ApplyContext,

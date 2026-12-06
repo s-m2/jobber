@@ -10,14 +10,13 @@ export function WorkspaceSwitcher({
   activeWorkspaceId: string | null;
   onWorkspaceChange: (workspaceId: string | null) => void;
 }) {
-  // Partition workspaces by region
   const usWorkspaces = workspaces.filter((w) => w.region === 'us' && !w.isExample);
   const euWorkspaces = workspaces.filter((w) => w.region === 'eu' && !w.isExample);
 
   return (
     <div className="flex items-center gap-2 border-b border-border pb-4 mb-6">
       <div className="flex flex-shrink-0 gap-1 overflow-x-auto scrollbar-hidden pb-1">
-        {/* All Workspaces */}
+        {}
         <button
           onClick={() => onWorkspaceChange(null)}
           className={[
@@ -31,7 +30,7 @@ export function WorkspaceSwitcher({
           <span>All Workspaces</span>
         </button>
 
-        {/* US Remote */}
+        {}
         <button
           onClick={() => onWorkspaceChange('us-filter')}
           className={[
@@ -50,7 +49,7 @@ export function WorkspaceSwitcher({
           )}
         </button>
 
-        {/* EU / English B2B */}
+        {}
         <button
           onClick={() => onWorkspaceChange('eu-filter')}
           className={[
@@ -70,7 +69,7 @@ export function WorkspaceSwitcher({
         </button>
       </div>
 
-      {/* Individual workspace chips (scrollable) */}
+      {}
       {workspaces.length > 0 && (
         <div className="flex-1 overflow-x-auto scrollbar-hidden pb-1">
           <div className="flex gap-1 min-w-0">
@@ -104,4 +103,3 @@ export function WorkspaceSwitcher({
   );
 }
 
-// Re-export Workspace type for consumers

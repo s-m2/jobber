@@ -1,6 +1,3 @@
-// ============================================================================
-// ReviewQueueItem — Single needs_review application with editable Q&A form
-// ============================================================================
 
 import {
   Save,
@@ -32,7 +29,6 @@ export function ReviewQueueItem({
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(true);
 
-  // Initialize answers to empty for each pending question
   const handleLoad = useCallback(() => {
     const initial: Record<string, string> = {};
     for (const q of item.pendingQuestions) {
@@ -100,7 +96,7 @@ export function ReviewQueueItem({
       className="rounded-xl border border-border bg-secondary/30 p-5 mb-4 shadow-sm"
       key={item.id}
     >
-      {/* Header */}
+      {}
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
@@ -131,7 +127,7 @@ export function ReviewQueueItem({
         </div>
       </div>
 
-      {/* Reason */}
+      {}
       {item.reason && (
         <div className="mb-3 rounded-lg border border-orange-500/30 bg-orange-500/10 p-3">
           <div className="flex items-start gap-2">
@@ -143,7 +139,7 @@ export function ReviewQueueItem({
         </div>
       )}
 
-      {/* Receipt screenshot */}
+      {}
       {item.screenshotPath && (
         <div className="mb-3 rounded-lg border border-border bg-slate-900/50 overflow-hidden">
           <div className="px-3 py-2 border-b border-border bg-slate-900/30 flex items-center justify-between">
@@ -165,7 +161,7 @@ export function ReviewQueueItem({
         </div>
       )}
 
-      {/* Pending questions form */}
+      {}
       {item.pendingQuestions.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center justify-between mb-2">
@@ -247,7 +243,7 @@ export function ReviewQueueItem({
         </p>
       )}
 
-      {/* Resolve actions */}
+      {}
       <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap gap-2">
         <button
           onClick={() => handleResolve('applying')}

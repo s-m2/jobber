@@ -3,13 +3,10 @@ import { simpleParser, type ParsedMail } from 'mailparser';
 import { z } from 'zod';
 import { type Env, type Preferences } from '../core/config.js';
 import { createRepositories } from '../core/db/repositories.js';
-import * as schema from '../core/db/schema.js';
+import type * as schema from '../core/db/schema.js';
 import { type WorkspaceContext } from '../core/workspace.js';
 import { type LLMClient } from '../core/llm.js';
 
-// ============================================================================
-// Classification schema (validated LLM output)
-// ============================================================================
 
 export const EmailClassificationSchema = z.object({
   classification: z.enum([
@@ -30,9 +27,6 @@ export const EmailClassificationSchema = z.object({
 export type EmailClassifyResult = z.infer<typeof EmailClassificationSchema>;
 export type EmailClassification = schema.EmailClassification;
 
-// ============================================================================
-// IMAP credential resolution
-// ============================================================================
 
 export interface ImapCredentials {
   host: string;
@@ -48,14 +42,7 @@ type ImapOverride = {
   passwordEnv?: string;
 };
 
-/**
- * Resolve per-workspace IMAP credentials.
- *
- * `preferences.imap` names the env vars to read (hostEnv / portEnv / userEnv /
- * passwordEnv), defaulting to IMAP_HOST / IMAP_PORT / IMAP_USER /
- * IMAP_PASSWORD. This lets a US workspace use IMAP_US_* and an EU workspace
- * use IMAP_EU_* while sharing a single .env.
- */
+
 export function resolveImapCredentials(
   preferences: Preferences,
   env: Env,
@@ -79,9 +66,6 @@ export function resolveImapCredentials(
   return { host, port, user, password };
 }
 
-// ============================================================================
-// LLM classification (uses the workspace's fast model via ctx.llm)
-// ============================================================================
 
 const CLASSIFY_SYSTEM_PROMPT = `You are an email classifier for an autonomous job-application agent.
 Classify the inbound email into exactly one category:
@@ -126,9 +110,6 @@ async function classifyEmail(
   return response.data;
 }
 
-// ============================================================================
-// Application matching
-// ============================================================================
 
 interface ApplicationMatch {
   applicationId: string;
@@ -148,7 +129,6 @@ async function matchEmailToApplication(
   const applications = await repos.applicationsRepo.findAll({ limit: 500 });
   if (applications.length === 0) return null;
 
-  // Load jobs for the applications (cached).
   const jobCache = new Map<string, schema.Job | undefined>();
   async function getJob(jobId: string): Promise<schema.Job | undefined> {
     if (!jobCache.has(jobId)) {
@@ -172,7 +152,6 @@ async function matchEmailToApplication(
     if (companyTokens.length > 0 && companyTokens.some((t) => searchTokens.has(t))) score += 3;
     const titleTokens = tokens(job.title);
     if (titleTokens.length > 0 && titleTokens.some((t) => searchTokens.has(t))) score += 2;
-    // Bonus if company appears in the From domain
     const domain = email.fromAddress.split('@')[1] ?? '';
     if (domain && job.company.toLowerCase().includes(domain.replace(/\./g, ''))) score += 1;
 
@@ -183,15 +162,8 @@ async function matchEmailToApplication(
   return best;
 }
 
-// ============================================================================
-// Status transition driven by classification
-// ============================================================================
 
-/**
- * Return the status an application should move to for a given classification,
- * or null when no status change is warranted. Only transitions that are valid
- * per the application state machine are returned.
- */
+
 export function statusForClassification(
   current: schema.ApplicationStatus,
   classification: EmailClassification,
@@ -215,9 +187,6 @@ export function statusForClassification(
   return null;
 }
 
-// ============================================================================
-// Sync entry point
-// ============================================================================
 
 export interface SyncMailStats {
   scanned: number;
@@ -257,7 +226,6 @@ export async function syncMail(ctx: WorkspaceContext): Promise<SyncMailStats> {
     await imap.connect();
     await imap.mailboxOpen('INBOX');
 
-    // Incremental fetch: only messages with UID greater than anything we've stored.
     const lastUid = await repos.emailsRepo.findMaxImapUid();
     const sinceUid = lastUid ?? 0;
 
@@ -274,7 +242,6 @@ export async function syncMail(ctx: WorkspaceContext): Promise<SyncMailStats> {
       const messageId = envelope.messageId;
       if (!messageId) continue;
 
-      // Skip already-processed messages (dedup by Message-Id).
       const existing = await repos.emailsRepo.findByMessageId(messageId);
       if (existing) continue;
 
@@ -299,7 +266,6 @@ export async function syncMail(ctx: WorkspaceContext): Promise<SyncMailStats> {
         continue;
       }
 
-      // Classify via LLM (workspace fast model).
       let classification: EmailClassifyResult;
       try {
         classification = await classifyEmail(parsed, subject, fromAddress, fromName, ctx.llm);
@@ -327,7 +293,6 @@ export async function syncMail(ctx: WorkspaceContext): Promise<SyncMailStats> {
       const savedEmail = await repos.emailsRepo.upsert(emailData);
       stats.newEmails++;
 
-      // Try to match to an existing application.
       const match = await matchEmailToApplication(parsed, savedEmail, repos);
       let matchedApplicationId: string | null = null;
       if (match) {
@@ -336,7 +301,6 @@ export async function syncMail(ctx: WorkspaceContext): Promise<SyncMailStats> {
         stats.matched++;
       }
 
-      // Log an email_received event and/or transition application status.
       if (matchedApplicationId) {
         const currentApp = await repos.applicationsRepo.findById(matchedApplicationId);
         if (!currentApp) continue;
@@ -361,7 +325,6 @@ export async function syncMail(ctx: WorkspaceContext): Promise<SyncMailStats> {
             );
             stats.statusUpdated++;
           } catch (err) {
-            // Invalid transition or missing app: log the event only.
             stats.errors.push(
               `status transition failed for application ${matchedApplicationId}: ${err instanceof Error ? err.message : String(err)}`,
             );
@@ -387,8 +350,8 @@ export async function syncMail(ctx: WorkspaceContext): Promise<SyncMailStats> {
   } finally {
     try {
       await imap.logout();
-    } catch {
-      // ignore logout errors
+    } catch (_err) {
+      void _err;
     }
   }
 

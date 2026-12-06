@@ -10,7 +10,8 @@ Before implementing any feature or ticket in this repository, read [`docs/ARCHIT
 - **Privacy & Secrets:** NEVER commit `workspaces/<real>/` (only `workspaces/example-us/` and `workspaces/example-eu/`), `profile/CV.md`, `profile/preferences.yaml`, `.env`, or `data/`. Keep all committed examples generic and anonymized for public sharing.
 - **LLM Guardrails:** All LLM calls go through `src/core/llm.ts` (OpenAI-compatible client defaulting to OpenRouter) with Zod-validated structured outputs and token/cost logging. Tailored resumes MUST pass `src/tailoring/fact-verifier.ts` before PDF compilation.
 - **Applier Safety:** Every ATS adapter in `src/applier/adapters/` MUST support `dryRun: true` (fills form, captures screenshot, stops before Submit) and return `needs_review` on CAPTCHAs, login walls, or unknown required questions.
-- **Verification:** Run `npm run typecheck` and `npm test` after every change. Keep commits focused on the assigned ticket's scope and acceptance criteria.
+- **Code Comments & Linting:** No inline or block comments in `src/` or `web/src/` (enforced by ESLint `jobber/no-comments`). Code must be self-documenting; rare justified `eslint-disable-next-line` exceptions only. Human-facing example configs (`workspaces/example-*`, `.env.example`, `deploy/*`) are exempt.
+- **Verification:** Run `npm run typecheck`, `npm run lint`, `npm run test:coverage`, and `npm run test:e2e` after every change. Keep commits focused on the assigned ticket's scope and acceptance criteria.
 
 ---
 

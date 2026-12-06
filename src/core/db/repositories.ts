@@ -1,13 +1,10 @@
 import { ulid } from 'ulid';
 import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
+import type { drizzle } from 'drizzle-orm/better-sqlite3';
 import { getDb, getSqlite, type DbHandle } from './index.js';
 import type Database from 'better-sqlite3';
 import * as schema from './schema.js';
 
-// ============================================================================
-// Type Aliases
-// ============================================================================
 
 type Job = schema.Job;
 type NewJob = schema.NewJob;
@@ -27,9 +24,6 @@ type NewQAMemory = schema.NewQAMemory;
 type Run = schema.Run;
 type NewRun = schema.NewRun;
 
-// ============================================================================
-// State Machine Definition
-// ============================================================================
 
 const VALID_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
   discovered: ['rejected_by_filter', 'shortlisted'],
@@ -47,31 +41,21 @@ const VALID_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
   skipped: [],
 };
 
-/**
- * Check if a status transition is valid.
- */
+
 export function isValidTransition(from: ApplicationStatus, to: ApplicationStatus): boolean {
   return VALID_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
-/**
- * Get all valid next states for a given status.
- */
+
 export function getValidNextStatuses(status: ApplicationStatus): ApplicationStatus[] {
   return VALID_TRANSITIONS[status] ?? [];
 }
 
-// ============================================================================
-// ULID Generator
-// ============================================================================
 
 function generateId(): string {
   return ulid();
 }
 
-// ============================================================================
-// Jobs Repository
-// ============================================================================
 
 export const jobsRepo = {
   async create(job: Omit<NewJob, 'id'>): Promise<Job> {
@@ -138,9 +122,6 @@ export const jobsRepo = {
   },
 };
 
-// ============================================================================
-// Evaluations Repository
-// ============================================================================
 
 export const evaluationsRepo = {
   async create(evaluation: Omit<NewEvaluation, 'id'>): Promise<Evaluation> {
@@ -187,9 +168,6 @@ export const evaluationsRepo = {
   },
 };
 
-// ============================================================================
-// Applications Repository
-// ============================================================================
 
 export const applicationsRepo = {
   async create(application: Omit<NewApplication, 'id'>): Promise<Application> {
@@ -247,10 +225,7 @@ export const applicationsRepo = {
     return updated;
   },
 
-  /**
-   * Transition application status with validation and automatic event logging.
-   * This is the primary way to change application status.
-   */
+  
   async transitionStatus(
     applicationId: string,
     newStatus: ApplicationStatus,
@@ -264,7 +239,6 @@ export const applicationsRepo = {
     const db = getDb();
     const now = Date.now();
 
-    // Get current application
     const current = await db
       .select()
       .from(schema.applications)
@@ -275,18 +249,15 @@ export const applicationsRepo = {
       throw new Error(`Application ${applicationId} not found`);
     }
 
-    // Validate transition
     if (!isValidTransition(current.status, newStatus)) {
       throw new Error(
         `Invalid status transition: ${current.status} -> ${newStatus}. Valid: ${getValidNextStatuses(current.status).join(', ')}`
       );
     }
 
-    // Determine event type based on transition
     const eventType = options.eventType ?? inferEventType(current.status, newStatus);
     const source = options.source ?? 'pipeline';
 
-    // Prepare payload
     const payload = {
       fromStatus: current.status,
       toStatus: newStatus,
@@ -303,7 +274,6 @@ export const applicationsRepo = {
       createdAt: now,
     };
 
-    // Transaction: update application + insert event using raw SQLite transaction
     const sqlite = getSqlite();
     if (!sqlite) {
       throw new Error('SQLite instance not available');
@@ -313,16 +283,13 @@ export const applicationsRepo = {
     let createdEvent: ApplicationEvent | undefined;
 
     sqlite.transaction(() => {
-      // Update application status and lastEventAt
       db.update(schema.applications)
         .set({ status: newStatus, lastEventAt: now })
         .where(eq(schema.applications.id, applicationId))
         .run();
 
-      // Insert event
       db.insert(schema.applicationEvents).values(event).run();
 
-      // Return updated application and event
       updatedApp = db
         .select()
         .from(schema.applications)
@@ -354,9 +321,7 @@ export const applicationsRepo = {
   },
 };
 
-/**
- * Infer event type from status transition.
- */
+
 function inferEventType(from: ApplicationStatus, to: ApplicationStatus): ApplicationEventType {
   if (from === 'discovered' && to === 'rejected_by_filter') return 'status_changed';
   if (from === 'discovered' && to === 'shortlisted') return 'status_changed';
@@ -371,9 +336,6 @@ function inferEventType(from: ApplicationStatus, to: ApplicationStatus): Applica
   return 'status_changed';
 }
 
-// ============================================================================
-// Application Events Repository
-// ============================================================================
 
 export const applicationEventsRepo = {
   async create(event: Omit<NewApplicationEvent, 'id'>): Promise<ApplicationEvent> {
@@ -405,9 +367,6 @@ export const applicationEventsRepo = {
   },
 };
 
-// ============================================================================
-// Emails Repository
-// ============================================================================
 
 export const emailsRepo = {
   async create(email: Omit<NewEmail, 'id'>): Promise<Email> {
@@ -504,9 +463,6 @@ export const emailsRepo = {
   },
 };
 
-// ============================================================================
-// QA Memory Repository
-// ============================================================================
 
 export const qaMemoryRepo = {
   async create(item: Omit<NewQAMemory, 'id'>): Promise<QAMemory> {
@@ -559,9 +515,6 @@ export const qaMemoryRepo = {
   },
 };
 
-// ============================================================================
-// Runs Repository
-// ============================================================================
 
 export const runsRepo = {
   async create(run: Omit<NewRun, 'id'>): Promise<Run> {
@@ -607,9 +560,6 @@ export const runsRepo = {
   },
 };
 
-// ============================================================================
-// Utility: Get Application with Job and Evaluation
-// ============================================================================
 
 export async function getApplicationWithDetails(applicationId: string): Promise<{
   application: Application;
@@ -631,14 +581,8 @@ export async function getApplicationWithDetails(applicationId: string): Promise<
   return { application, job, evaluation: evaluation ?? null, events };
 }
 
-// ============================================================================
-// Repository Factory for Workspace-Isolated Database Access
-// ============================================================================
 
-/**
- * Create a set of repositories bound to a specific database instance.
- * This enables multi-workspace isolation by avoiding the global singleton getDb().
- */
+
 export function createRepositories(db: ReturnType<typeof drizzle<typeof schema>>, sqlite?: Database.Database) {
   return {
     jobsRepo: {
@@ -805,7 +749,6 @@ export function createRepositories(db: ReturnType<typeof drizzle<typeof schema>>
         }
         const now = Date.now();
 
-        // Get current application
         const current = await db
           .select()
           .from(schema.applications)
@@ -816,18 +759,15 @@ export function createRepositories(db: ReturnType<typeof drizzle<typeof schema>>
           throw new Error(`Application ${applicationId} not found`);
         }
 
-        // Validate transition
         if (!isValidTransition(current.status, newStatus)) {
           throw new Error(
             `Invalid status transition: ${current.status} -> ${newStatus}. Valid: ${getValidNextStatuses(current.status).join(', ')}`
           );
         }
 
-        // Determine event type based on transition
         const eventType = options.eventType ?? inferEventType(current.status, newStatus);
         const source = options.source ?? 'pipeline';
 
-        // Prepare payload
         const payload = {
           fromStatus: current.status,
           toStatus: newStatus,
@@ -844,21 +784,17 @@ export function createRepositories(db: ReturnType<typeof drizzle<typeof schema>>
           createdAt: now,
         };
 
-        // Transaction: update application + insert event using raw SQLite transaction
         let updatedApp: Application | undefined;
         let createdEvent: ApplicationEvent | undefined;
 
         sqlite.transaction(() => {
-          // Update application status and lastEventAt
           db.update(schema.applications)
             .set({ status: newStatus, lastEventAt: now })
             .where(eq(schema.applications.id, applicationId))
             .run();
 
-          // Insert event
           db.insert(schema.applicationEvents).values(event).run();
 
-          // Return updated application and event
           updatedApp = db
             .select()
             .from(schema.applications)

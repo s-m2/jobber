@@ -1,11 +1,3 @@
-// ============================================================================
-// Applier — NoFluffJobs Adapter (Track B: pl_eu_english, B2B/UoP)
-// ============================================================================
-//
-// Implements the AtsAdapter interface for NoFluffJobs (nofluffjobs.com).
-// Supports dry-run (fill form, screenshot, stop before Submit) and escalates
-// to needs_review on CAPTCHAs, login walls, or unresolved required fields.
-// ============================================================================
 
 import type {
   ApplyContext,
@@ -20,7 +12,7 @@ import { resolveWorkspacePaths } from '../../core/workspace.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-/** NoFluffJobs application domain. */
+
 const NOFLUFFJOBS_DOMAIN = 'nofluffjobs.com';
 
 export class NoFluffJobsAdapter {
@@ -34,17 +26,12 @@ export class NoFluffJobsAdapter {
     this.client = client ?? createCamofoxClient();
   }
 
-  /** Returns true when the URL points at a NoFluffJobs application page. */
+  
   canHandle(url: string): boolean {
     return url.toLowerCase().includes(NOFLUFFJOBS_DOMAIN);
   }
 
-  /**
-   * Apply to a job on NoFluffJobs.
-   *
-   * Flow mirrors JustJoinAdapter: navigate -> snapshot -> blocker scan ->
-   * form engine -> fill -> screenshot -> (dry_run_ok | needs_review | submit).
-   */
+  
   async apply(ctx: ApplyContext): Promise<ApplyResult> {
     return this.client.withTab(
       { userId: this.userId, sessionKey: this.sessionKey, url: ctx.applyUrl },
@@ -54,7 +41,6 @@ export class NoFluffJobsAdapter {
 
         const snapshot = await this.client.snapshot({ tabId, userId: this.userId });
 
-        // --- Blocker detection: CAPTCHA / login wall -> needs_review -------
         const blocker = scanSnapshotForBlockers(snapshot.elements);
         if (blocker.isCaptcha || blocker.isLoginWall) {
           const screenshotPath = await this.captureScreenshot(tabId, ctx, 'blocker');
@@ -65,7 +51,6 @@ export class NoFluffJobsAdapter {
           };
         }
 
-        // --- Form filling --------------------------------------------------
         const formResult = runFormEngine(snapshot, ctx.profile.contact, ctx.qaMemory, []);
 
         for (const mapping of formResult.mappings) {
@@ -79,7 +64,6 @@ export class NoFluffJobsAdapter {
           }
         }
 
-        // --- Screenshot before Submit -------------------------------------
         const screenshotPath = await this.captureScreenshot(tabId, ctx, 'receipt');
 
         if (ctx.dryRun) {
@@ -95,7 +79,6 @@ export class NoFluffJobsAdapter {
           };
         }
 
-        // --- Live apply: all required fields must be resolved -------------
         if (!formResult.fullyResolved) {
           return {
             outcome: 'needs_review',
@@ -105,7 +88,6 @@ export class NoFluffJobsAdapter {
           };
         }
 
-        // --- Submit --------------------------------------------------------
         const submitRef = this.findSubmitButton(snapshot);
         if (submitRef) {
           await this.client.click({ tabId, userId: this.userId, ref: submitRef });
@@ -130,7 +112,7 @@ export class NoFluffJobsAdapter {
     );
   }
 
-  /** Heuristically locate a submit/apply button in the ARIA snapshot. */
+  
   private findSubmitButton(snapshot: AriaSnapshot): string | undefined {
     for (const el of snapshot.elements) {
       if (el.role !== 'button') continue;
@@ -147,7 +129,7 @@ export class NoFluffJobsAdapter {
     return undefined;
   }
 
-  /** Capture a full-page screenshot and persist it to the workspace artifacts dir. */
+  
   private async captureScreenshot(
     tabId: string,
     ctx: ApplyContext,

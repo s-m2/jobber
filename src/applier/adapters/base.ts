@@ -1,19 +1,3 @@
-// ============================================================================
-// Applier Adapters — Base ATS Adapter
-// ============================================================================
-//
-// Shared logic used by Greenhouse, Lever, and Ashby adapters:
-//   1. Open a camofox tab at `ctx.applyUrl`.
-//   2. Get ARIA snapshot and scan for CAPTCHA / login-wall blockers.
-//   3. Run the form engine to resolve contact + screening fields.
-//   4. Escalate to needs_review when required fields are unresolved.
-//   5. Fill resolved fields, upload resume PDF (ctx.resumePdfPath, falling back
-//      to <artifactsDir>/resume.pdf), fill cover letter (ctx.coverLetterPath).
-//   6. When `ctx.dryRun === false`, click the Submit button and capture a
-//      post-submit receipt screenshot; escalate to needs_review if no Submit
-//      button is found.
-//   7. Capture a full-page screenshot and return dry_run_ok (or applied).
-// ============================================================================
 
 import { createCamofoxClient, type CamofoxBrowserClient } from '../camofox-client.js';
 import { buildProfileAnswers, runFormEngine } from '../form-engine.js';
@@ -24,13 +8,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-/**
- * Abstract base class for all ATS adapters.
- *
- * Subclasses only need to declare `atsType` and `canHandle(url)`. The shared
- * `apply` implementation handles camofox interaction, form filling, resume
- * upload, cover letter, screenshots, and dry-run behavior.
- */
+
 export abstract class BaseAtsAdapter implements AtsAdapter {
   abstract readonly atsType: string;
   abstract canHandle(url: string): boolean;
@@ -43,7 +21,6 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
 
   async apply(ctx: ApplyContext): Promise<ApplyResult> {
     try {
-      // --- 1. Resolve apply URL and resume/cover-letter paths from context ----
 
       const applyUrl = ctx.applyUrl;
       const resumePdfPath = ctx.resumePdfPath ?? resolve(ctx.artifactsDir, 'resume.pdf');
@@ -56,7 +33,6 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
       let screenshotPath: string | undefined;
       const submittedAnswers: Record<string, string> = {};
 
-      // --- 2. Open camofox tab and interact --------------------------------
 
       return await this.client.withTab(
         {
@@ -67,13 +43,10 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
         async (tabId) => {
           const userId = `agent-${ctx.workspaceId}`;
 
-          // Wait for the page to load.
           await this.client.wait({ tabId, userId, timeout: 10000 });
 
-          // Get the ARIA snapshot (element refs for click/type/upload).
           const snapshot = await this.client.snapshot({ tabId, userId });
 
-          // --- 3. Scan for CAPTCHA / login-wall blockers -------------------
 
           const blockers = scanSnapshotForBlockers(snapshot.elements);
           if (blockers.isCaptcha || blockers.isLoginWall) {
@@ -85,7 +58,6 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
             };
           }
 
-          // --- 4. Run the form engine --------------------------------------
 
           const profileAnswers = buildProfileAnswers({
             fullName: ctx.profile.contact.fullName,
@@ -96,7 +68,6 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
 
           const formResult = runFormEngine(snapshot, profileAnswers, ctx.qaMemory);
 
-          // --- 5. Escalate on unresolved required fields -------------------
 
           if (formResult.pendingQuestions.length > 0) {
             screenshotPath = await this.captureAndSave(tabId, userId, ctx.artifactsDir, ctx.applicationId);
@@ -108,7 +79,6 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
             };
           }
 
-          // --- 6. Fill resolved fields -------------------------------------
 
           for (const mapping of formResult.mappings) {
             if (mapping.resolved && mapping.answer) {
@@ -117,7 +87,6 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
             }
           }
 
-          // --- 7. Upload tailored resume PDF -------------------------------
 
           const fileInput = snapshot.elements.find((e) => e.type === 'file');
           if (fileInput) {
@@ -125,7 +94,6 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
             submittedAnswers[fileInput.name] = resumePdfPath;
           }
 
-          // --- 8. Fill cover letter ----------------------------------------
 
           const coverLetterField = snapshot.elements.find((e) => {
             const label = e.name.toLowerCase();
@@ -136,12 +104,11 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
               const coverLetterContent = await readFile(coverLetterPath, 'utf-8');
               await this.client.type({ tabId, userId, ref: coverLetterField.ref, text: coverLetterContent });
               submittedAnswers[coverLetterField.name] = coverLetterContent;
-            } catch {
-              // Cover letter file not readable — skip gracefully.
+            } catch (_err) {
+              void _err;
             }
           }
 
-          // --- 9. Submit (live mode only) ----------------------------------
 
           if (!ctx.dryRun) {
             const submitButton = snapshot.elements.find(
@@ -159,11 +126,9 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
             await this.client.wait({ tabId, userId, timeout: 3000 });
           }
 
-          // --- 10. Capture full-page receipt screenshot ----------------------
 
           screenshotPath = await this.captureAndSave(tabId, userId, ctx.artifactsDir, ctx.applicationId);
 
-          // --- 11. Return result ------------------------------------------
 
           if (ctx.dryRun) {
             return {
@@ -188,10 +153,7 @@ export abstract class BaseAtsAdapter implements AtsAdapter {
     }
   }
 
-  /**
-   * Capture a full-page screenshot and persist it to the workspace artifacts
-   * directory under `<artifactsDir>/<applicationId>/receipt.png`.
-   */
+  
   protected async captureAndSave(
     tabId: string,
     userId: string,

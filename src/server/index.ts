@@ -31,10 +31,8 @@ export async function createServer(options: ServerOptions = {}): Promise<{ serve
     logger: isTest ? false : { level: 'info' },
   });
 
-  // Register plugins
   await server.register(cors, { origin: true });
 
-  // Serve static web dashboard assets if built
   if (existsSync(WEB_DIST)) {
     await server.register(fastifyStatic, {
       root: WEB_DIST,
@@ -42,26 +40,21 @@ export async function createServer(options: ServerOptions = {}): Promise<{ serve
     });
   }
 
-  // Health check
   server.get('/health', async () => ({ status: 'ok', timestamp: Date.now() }));
 
-  // A single WorkspaceManager shared across all server routes (and closed on shutdown).
   const manager = new WorkspaceManager({ includeExamples: true });
   server.addHook('onClose', async () => {
     manager.closeAll();
   });
 
-  // API routes (pass demo flag + shared manager to workspace routes)
   await server.register(registerWorkspaceRoutes, {
     prefix: '',
     demo: Boolean(options.demo),
     manager,
   });
 
-  // Review queue routes (human review of needs_review applications)
   await server.register(registerReviewQueueRoutes, { prefix: '', manager });
 
-  // Serve web dashboard for non-API routes (SPA fallback)
   server.setNotFoundHandler((request, reply) => {
     if (request.url.startsWith('/api/')) {
       reply.code(404);
@@ -74,12 +67,10 @@ export async function createServer(options: ServerOptions = {}): Promise<{ serve
     return { error: 'Dashboard not built. Run npm run web:build' };
   });
 
-  // Seed demo data before starting to listen (if demo mode)
   if (options.demo) {
     await seedDemoData();
   }
 
-  // Start server
   await server.listen({ port, host });
 
   server.log.info(`🚀 Jobber API server running at http://${host}:${port}`);
@@ -101,7 +92,6 @@ export async function createServer(options: ServerOptions = {}): Promise<{ serve
 export async function serve(options: ServerOptions = {}): Promise<void> {
   const { close } = await createServer(options);
 
-  // Handle graceful shutdown
   const shutdown = async (signal: string) => {
     console.log(`\nReceived ${signal}, shutting down gracefully...`);
     await close();

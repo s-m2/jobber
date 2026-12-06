@@ -5,37 +5,26 @@ import type { WorkspaceContext } from '../core/workspace.js';
 import { jobsTable } from '../core/db/schema.js';
 import { eq } from 'drizzle-orm';
 
-/**
- * Registry of all available job sources.
- * Sources are registered here and can be enabled/disabled via preferences.
- */
+
 export class DiscoveryRegistry {
   private sources = new Map<JobSourceName, JobSource>();
 
-  /**
-   * Register a job source.
-   */
+  
   register(source: JobSource): void {
     this.sources.set(source.name, source);
   }
 
-  /**
-   * Get a source by name.
-   */
+  
   get(name: JobSourceName): JobSource | undefined {
     return this.sources.get(name);
   }
 
-  /**
-   * Get all registered sources.
-   */
+  
   getAll(): JobSource[] {
     return [...this.sources.values()];
   }
 
-  /**
-   * Get sources enabled for a specific track based on preferences.
-   */
+  
   getEnabledForTrack(track: Track, prefs: Preferences): JobSource[] {
     const trackConfig = prefs.tracks[track];
     if (!trackConfig.enabled) return [];
@@ -45,14 +34,11 @@ export class DiscoveryRegistry {
       .filter(s => enabledSourceNames.has(s.name) && (s.track === track || s.track === 'both'));
   }
 
-  /**
-   * Get the set of enabled source names from preferences.
-   */
+  
   private getEnabledSourceNames(prefs: Preferences): Set<JobSourceName> {
     const enabled = new Set<JobSourceName>();
     const sources = prefs.sources;
 
-    // Map preference keys to source names
     const sourceMap: Record<string, JobSourceName> = {
       justjoin: 'justjoin',
       nofluffjobs: 'nofluffjobs',
@@ -77,10 +63,7 @@ export class DiscoveryRegistry {
     return enabled;
   }
 
-  /**
-   * Run discovery for a specific track using enabled sources.
-   * Returns deduplicated raw job postings.
-   */
+  
   async discoverForTrack(
     track: Track,
     prefs: Preferences
@@ -91,7 +74,6 @@ export class DiscoveryRegistry {
     for (const source of sources) {
       try {
         const postings = await source.discover(prefs);
-        // Tag each posting with its source track and source name
         for (const posting of postings) {
           posting.track = track;
           posting.source = source.name;
@@ -99,18 +81,14 @@ export class DiscoveryRegistry {
         allPostings.push(...postings);
       } catch (error) {
         console.error(`[Discovery] Source ${source.name} failed:`, error);
-        // Continue with other sources
       }
     }
 
-    // Deduplicate across all sources
     const { unique } = deduplicatePostings(allPostings);
     return unique;
   }
 
-  /**
-   * Run discovery for all enabled tracks.
-   */
+  
   async discoverAll(prefs: Preferences): Promise<Map<Track, RawJobPosting[]>> {
     const results = new Map<Track, RawJobPosting[]>();
 
@@ -126,17 +104,11 @@ export class DiscoveryRegistry {
   }
 }
 
-/**
- * Persists discovered job postings to the database.
- * Handles deduplication at the database level using dedupHash.
- */
+
 export class JobPersister {
   constructor(private ctx: WorkspaceContext) {}
 
-  /**
-   * Persist a batch of raw job postings.
-   * Returns the count of newly inserted jobs.
-   */
+  
   async persist(postings: RawJobPosting[]): Promise<number> {
     let inserted = 0;
 
@@ -144,7 +116,6 @@ export class JobPersister {
       const keys = generateDedupKeys(posting);
       const dedupHash = `${keys.urlHash}:${keys.fuzzyHash}`;
 
-      // Check if already exists
       const existing = await this.ctx.db
         .select({ id: jobsTable.id })
         .from(jobsTable)
@@ -152,10 +123,9 @@ export class JobPersister {
         .limit(1);
 
       if (existing.length > 0) {
-        continue; // Already exists
+        continue; 
       }
 
-      // Insert new job
       await this.ctx.db.insert(jobsTable).values({
         id: crypto.randomUUID(),
         source: posting.source ?? this.inferSourceFromUrl(posting.applyUrl),
@@ -184,9 +154,7 @@ export class JobPersister {
     return inserted;
   }
 
-  /**
-   * Infer source name from apply URL.
-   */
+  
   private inferSourceFromUrl(url: string): JobSourceName {
     const lower = url.toLowerCase();
     if (lower.includes('greenhouse.io') || lower.includes('boards.greenhouse.io')) return 'greenhouse';
@@ -201,14 +169,11 @@ export class JobPersister {
     if (lower.includes('himalayas.app')) return 'himalayas';
     if (lower.includes('linkedin.com')) return 'linkedin';
     if (lower.includes('indeed.com')) return 'indeed';
-    return 'greenhouse'; // Default fallback - use a valid JobSourceName
+    return 'greenhouse'; 
   }
 }
 
-/**
- * High-level discovery orchestrator.
- * Runs discovery for a workspace, persists results, and returns stats.
- */
+
 export async function runDiscovery(ctx: WorkspaceContext, registry: DiscoveryRegistry = discoveryRegistry): Promise<{
   discovered: number;
   inserted: number;
@@ -216,8 +181,6 @@ export async function runDiscovery(ctx: WorkspaceContext, registry: DiscoveryReg
 }> {
   const persister = new JobPersister(ctx);
 
-  // Note: Sources are imported and registered by the CLI or tests
-  // This avoids circular dependencies and allows lazy loading
 
   const results = await registry.discoverAll(ctx.preferences);
 
@@ -235,5 +198,4 @@ export async function runDiscovery(ctx: WorkspaceContext, registry: DiscoveryReg
   return { discovered: totalDiscovered, inserted: totalInserted, byTrack };
 }
 
-// Singleton registry instance for CLI usage
 export const discoveryRegistry = new DiscoveryRegistry();

@@ -8,9 +8,6 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 
-// ============================================================================
-// Jobs Table
-// ============================================================================
 
 export const jobs = sqliteTable('jobs', {
   id: text('id').primaryKey(),
@@ -77,9 +74,6 @@ export const jobs = sqliteTable('jobs', {
 export type Job = typeof jobs.$inferSelect;
 export type NewJob = typeof jobs.$inferInsert;
 
-// ============================================================================
-// Evaluations Table
-// ============================================================================
 
 export const evaluations = sqliteTable('evaluations', {
   id: text('id').primaryKey(),
@@ -101,9 +95,6 @@ export const evaluations = sqliteTable('evaluations', {
 export type Evaluation = typeof evaluations.$inferSelect;
 export type NewEvaluation = typeof evaluations.$inferInsert;
 
-// ============================================================================
-// Applications Table
-// ============================================================================
 
 export const applicationStatusEnum = [
   'discovered',
@@ -146,9 +137,6 @@ export type Application = typeof applications.$inferSelect;
 export type NewApplication = typeof applications.$inferInsert;
 export type ApplicationStatus = (typeof applicationStatusEnum)[number];
 
-// ============================================================================
-// Application Events Table
-// ============================================================================
 
 export const applicationEventTypeEnum = [
   'status_changed',
@@ -183,9 +171,6 @@ export type NewApplicationEvent = typeof applicationEvents.$inferInsert;
 export type ApplicationEventType = (typeof applicationEventTypeEnum)[number];
 export type ApplicationEventSource = (typeof applicationEventSourceEnum)[number];
 
-// ============================================================================
-// Emails Table
-// ============================================================================
 
 export const emailClassificationEnum = [
   'confirmation',
@@ -218,9 +203,6 @@ export type Email = typeof emails.$inferSelect;
 export type NewEmail = typeof emails.$inferInsert;
 export type EmailClassification = (typeof emailClassificationEnum)[number];
 
-// ============================================================================
-// QA Memory Table
-// ============================================================================
 
 export const qaMemory = sqliteTable('qa_memory', {
   id: text('id').primaryKey(),
@@ -236,9 +218,6 @@ export const qaMemory = sqliteTable('qa_memory', {
 export type QAMemory = typeof qaMemory.$inferSelect;
 export type NewQAMemory = typeof qaMemory.$inferInsert;
 
-// ============================================================================
-// Runs Table
-// ============================================================================
 
 export const runModeEnum = [
   'discover',
@@ -265,9 +244,6 @@ export type Run = typeof runs.$inferSelect;
 export type NewRun = typeof runs.$inferInsert;
 export type RunMode = (typeof runModeEnum)[number];
 
-// ============================================================================
-// All Tables Export
-// ============================================================================
 
 export const schema = {
   jobs,
@@ -281,5 +257,4 @@ export const schema = {
 
 export type Schema = typeof schema;
 
-// Re-export jobs table for convenience
 export { jobs as jobsTable };

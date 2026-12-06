@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+
 import { Command } from 'commander';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,8 @@ import { tailorResume, type TailoredResume, type JobDescription } from '../tailo
 import { verifyTailoredResume, quickVerifyTailoredResume, type FactCheckResult } from '../tailoring/fact-verifier.js';
 import { renderResume, type RenderResult } from '../tailoring/typst-renderer.js';
 import { generateCoverLetter, type CoverLetter } from '../tailoring/cover-letter.js';
-import { jobsRepo, evaluationsRepo, applicationsRepo, runsRepo, qaMemoryRepo, createRepositories } from '../core/db/repositories.js';
+import type { jobsRepo, evaluationsRepo, applicationsRepo, runsRepo, qaMemoryRepo} from '../core/db/repositories.js';
+import { createRepositories } from '../core/db/repositories.js';
 import { ulid } from 'ulid';
 import { type Job, type Evaluation, type Application, type NewApplication, type NewRun } from '../core/db/schema.js';
 import { jobs, evaluations } from '../core/db/schema.js';
@@ -43,12 +44,8 @@ import { GenericAdapter } from '../applier/adapters/generic.js';
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '../..');
 
-// ============================================================================
-// Source Registration (Lazy-loaded to avoid circular deps)
-// ============================================================================
 
 async function registerSources(ctx: WorkspaceContext): Promise<void> {
-  // Import and register all sources
   const { justjoinSource } = await import('../discovery/sources/justjoin.js');
   const { nofluffjobsSource } = await import('../discovery/sources/nofluffjobs.js');
   const { createAtsSearxngSources } = await import('../discovery/sources/ats-searxng.js');
@@ -66,9 +63,6 @@ async function registerSources(ctx: WorkspaceContext): Promise<void> {
   discoveryRegistry.register(camofoxBoardsSource);
 }
 
-// ============================================================================
-// Run Recording Helpers
-// ============================================================================
 
 interface RunStats {
   discovered?: number;
@@ -148,9 +142,6 @@ async function recordRunFinish(
   await repos.runsRepo.finish(runId, statsToRecord(stats), llmTokensUsed, llmCostUsd, error);
 }
 
-// ============================================================================
-// Discovery Command
-// ============================================================================
 
 async function cmdDiscover(
   ctx: WorkspaceContext,
@@ -160,16 +151,15 @@ async function cmdDiscover(
   const repos = runContext?.repos ?? createRepositories(ctx.db, ctx.sqlite);
   const runId = runContext?.runId ?? await recordRunStart(repos, 'discover', runContext?.dryRun ?? false);
   const startTime = Date.now();
-  let totalTokens = 0;
-  let totalCost = 0;
+  const totalTokens = 0;
+  const totalCost = 0;
   const errors: string[] = [];
-  let stats: RunStats = { discovered: 0, inserted: 0, byTrack: {}, errors: [] };
+  let stats: RunStats;
 
   try {
     await registerSources(ctx);
 
     if (options.source) {
-      // Single source discovery
       const source = discoveryRegistry.get(options.source as any);
       if (!source) {
         throw new Error(`Unknown source: ${options.source}`);
@@ -188,7 +178,6 @@ async function cmdDiscover(
 
       stats = { discovered: postings.length, inserted, byTrack: { [track]: inserted }, errors: [] };
     } else {
-      // Full discovery across all enabled sources
       const result = await runDiscovery(ctx);
       stats = {
         discovered: result.discovered,
@@ -222,9 +211,6 @@ async function cmdDiscover(
   return stats as RunStats;
 }
 
-// ============================================================================
-// Score Command
-// ============================================================================
 
 async function cmdScore(
   ctx: WorkspaceContext,
@@ -241,7 +227,6 @@ async function cmdScore(
   try {
     const limit = options.limit ?? 100;
 
-    // Get jobs that need scoring (no evaluation yet)
     const unscoredJobs = await ctx.db
       .select()
       .from(jobs)
@@ -260,13 +245,10 @@ async function cmdScore(
       return { scored: 0, evaluated: 0 };
     }
 
-    // Create scorer
     const scorer = createScorer(ctx);
 
-    // Score jobs
     const results = await scorer.scoreBatch(jobsList, ctx.preferences);
 
-    // Check eligibility and persist evaluations
     let scored = 0;
     let evaluated = 0;
     const byTrack: Record<string, number> = { us_remote: 0, pl_eu_english: 0 };
@@ -275,12 +257,10 @@ async function cmdScore(
       const scoringResult = results.get(job.id)!;
       const eligibility = checkEligibility(job, ctx.preferences);
 
-      // Accumulate tokens and cost from scoring result if available
       const sr = scoringResult as { tokensUsed?: number; costUsd?: number };
       if (sr.tokensUsed) totalTokens += sr.tokensUsed;
       if (sr.costUsd) totalCost += sr.costUsd;
 
-      // Persist evaluation
       await repos.evaluationsRepo.upsert({
         jobId: job.id,
         eligibilityVerdict: eligibility.verdict,
@@ -320,9 +300,6 @@ async function cmdScore(
   }
 }
 
-// ============================================================================
-// Tailor Command
-// ============================================================================
 
 async function cmdTailor(
   ctx: WorkspaceContext,
@@ -342,7 +319,6 @@ async function cmdTailor(
     let jobsToTailor: Job[] = [];
 
     if (args.shortlisted) {
-      // Get shortlisted jobs (evaluations with pass verdict and score >= minScore)
       const evaluations = await repos.evaluationsRepo.findPassed();
       const jobIds = evaluations.map(e => e.jobId);
       const foundJobs = await Promise.all(jobIds.map(id => repos.jobsRepo.findById(id)));
@@ -370,7 +346,6 @@ async function cmdTailor(
 
     for (const job of jobsToTailor) {
       try {
-        // Build job description for tailoring
         const jobDesc: JobDescription = {
           title: job.title,
           company: job.company,
@@ -380,12 +355,10 @@ async function cmdTailor(
           remotePolicy: job.remotePolicy,
         };
 
-        // Tailor resume
         const tailoredResume = await tailorResume(profile, jobDesc);
         totalTokens += tailoredResume.metadata.promptTokens + tailoredResume.metadata.completionTokens;
         totalCost += tailoredResume.metadata.estimatedCostUsd;
 
-        // Verify tailored resume
         const factCheck = await verifyTailoredResume({ profile, tailoredResume }, { skipLLM: false });
         if (!factCheck.passed) {
           const errMsg = `Fact check failed for ${job.id}: ${factCheck.issues.filter(i => i.severity === 'error').map(i => i.message).join('; ')}`;
@@ -395,7 +368,6 @@ async function cmdTailor(
         }
         verified++;
 
-        // Render to PDF - pass outputDir to write into workspace-specific artifacts directory
         const artifactsDir = resolve(ctx.paths.artifactsDir, job.id);
         mkdirSync(artifactsDir, { recursive: true });
         const renderResult = await renderResume({
@@ -412,7 +384,6 @@ async function cmdTailor(
         }
         rendered++;
 
-        // Generate cover letter
         const coverLetter = await generateCoverLetter({
           profile,
           job: jobDesc,
@@ -423,7 +394,6 @@ async function cmdTailor(
         totalCost += coverLetter.metadata.estimatedCostUsd;
         coverLetters++;
 
-        // Save artifacts (PDF path, cover letter, fact check)
         await import('node:fs/promises').then(fs => fs.writeFile(
           resolve(artifactsDir, 'cover-letter.md'),
           coverLetter.markdown
@@ -437,7 +407,6 @@ async function cmdTailor(
           JSON.stringify(tailoredResume, null, 2)
         ));
 
-        // Create or update application in 'tailored' status
         const existingApp = await repos.applicationsRepo.findByJobId(job.id);
         if (existingApp) {
           await repos.applicationsRepo.transitionStatus(existingApp.id, 'tailored', {
@@ -501,9 +470,6 @@ async function cmdTailor(
   }
 }
 
-// ============================================================================
-// Status Command
-// ============================================================================
 
 async function cmdStatus(ctx: WorkspaceContext): Promise<void> {
   const repos = createRepositories(ctx.db);
@@ -511,13 +477,11 @@ async function cmdStatus(ctx: WorkspaceContext): Promise<void> {
     const jobsCount = await repos.jobsRepo.count();
     const applications = await repos.applicationsRepo.findAll({ limit: 1000 });
 
-    // Group by status
     const byStatus: Record<string, number> = {};
     for (const app of applications) {
       byStatus[app.status] = (byStatus[app.status] || 0) + 1;
     }
 
-    // Get recent runs
     const recentRuns = await repos.runsRepo.findRecent(10);
 
     console.log(`\n📊 Workspace: ${ctx.name} (${ctx.id})`);
@@ -536,7 +500,6 @@ async function cmdStatus(ctx: WorkspaceContext): Promise<void> {
       console.log(`   ${run.mode} | ${new Date(run.startedAt).toLocaleString()} | ${duration}ms | ${run.error ?? 'OK'} | ${JSON.stringify(stats)}`);
     }
 
-    // LLM usage summary
     const totalTokens = recentRuns.reduce((sum, r) => sum + r.llmTokensUsed, 0);
     const totalCost = recentRuns.reduce((sum, r) => sum + r.llmCostUsd, 0);
     console.log(`\n💰 LLM Usage (last 10 runs): ${totalTokens} tokens, $${totalCost.toFixed(4)}`);
@@ -546,9 +509,6 @@ async function cmdStatus(ctx: WorkspaceContext): Promise<void> {
   }
 }
 
-// ============================================================================
-// Sync Mail Command
-// ============================================================================
 
 async function cmdSyncMail(
   ctx: WorkspaceContext,
@@ -592,11 +552,8 @@ async function cmdSyncMail(
   }
 }
 
-// ============================================================================
-// Apply Command (used by `run` pipeline)
-// ============================================================================
 
-/** Map of ATS type -> adapter instance. */
+
 const ADAPTERS: Record<string, AtsAdapter> = {
   greenhouse: new GreenhouseAdapter(),
   lever: new LeverAdapter(),
@@ -611,11 +568,7 @@ function findAdapter(atsType: string): AtsAdapter | undefined {
   return ADAPTERS[atsType] ?? ADAPTERS.generic;
 }
 
-/**
- * Apply to all `tailored` applications that pass scoring and safety thresholds.
- * Transitions to `applied` (or `dry_run_ok` -> `applied`) on success,
- * `needs_review` on blockers/failures.
- */
+
 async function cmdApply(
   ctx: WorkspaceContext,
   runContext: { repos: Repos; runId: string; dryRun: boolean }
@@ -631,7 +584,6 @@ async function cmdApply(
     return { applied: 0 };
   }
 
-  // Safety config + all applications (with company context) for cap/cooldown checks
   const safetyCfg = safetyConfigFromPreferences(ctx.preferences.safety);
   const allApps = await repos.applicationsRepo.findAll();
   const appLikes: ApplicationLike[] = await Promise.all(
@@ -667,7 +619,6 @@ async function cmdApply(
         continue;
       }
 
-      // Safety check: daily cap + company cooldown
       const safety = evaluateSafety(
         appLikes,
         job.company,
@@ -679,14 +630,12 @@ async function cmdApply(
         continue;
       }
 
-      // Find the right adapter
       const adapter = findAdapter(job.atsType);
       if (!adapter) {
         errors.push(`No adapter for atsType ${job.atsType} (job ${job.id})`);
         continue;
       }
 
-      // Resume PDF path: from application artifact or default
       const artifactsDir = resolve(ctx.paths.artifactsDir, app.id);
       const resumePdfPath = app.resumePdfPath ?? resolve(artifactsDir, 'resume.pdf');
 
@@ -734,7 +683,6 @@ async function cmdApply(
         });
         console.log(`⚠️  Needs review: ${job.title} @ ${job.company} — ${result.reason}`);
       } else {
-        // failed
         errors.push(`Apply failed for ${job.id}: ${result.error}`);
         console.error(`❌ Apply failed: ${job.title} @ ${job.company} — ${result.error}`);
       }
@@ -748,9 +696,6 @@ async function cmdApply(
   return { applied, errors: errors.length > 0 ? errors : undefined };
 }
 
-// ============================================================================
-// Run Command — Full end-to-end pipeline
-// ============================================================================
 
 async function cmdRun(ctx: WorkspaceContext, options: { dryRun: boolean }): Promise<void> {
   const repos = createRepositories(ctx.db, ctx.sqlite);
@@ -759,12 +704,11 @@ async function cmdRun(ctx: WorkspaceContext, options: { dryRun: boolean }): Prom
   const startTime = Date.now();
   const stats: RunStats = {};
   const errors: string[] = [];
-  let totalTokens = 0;
-  let totalCost = 0;
+  const totalTokens = 0;
+  const totalCost = 0;
 
   console.log(`\n🚀 Jobber Run — full pipeline (dry-run: ${effectiveDryRun})`);
 
-  // --- Step 1: sync-mail ---
   console.log('\n📧 Step 1/6: sync-mail');
   try {
     const mailStats = await cmdSyncMail(ctx, { repos, runId, dryRun: effectiveDryRun });
@@ -780,7 +724,6 @@ async function cmdRun(ctx: WorkspaceContext, options: { dryRun: boolean }): Prom
     console.warn(`⚠️  ${errMsg}`);
   }
 
-  // --- Step 2: discover ---
   console.log('\n🔍 Step 2/6: discover');
   try {
     const discoverStats = await cmdDiscover(ctx, {}, { repos, runId, dryRun: effectiveDryRun });
@@ -793,7 +736,6 @@ async function cmdRun(ctx: WorkspaceContext, options: { dryRun: boolean }): Prom
     console.warn(`⚠️  ${errMsg}`);
   }
 
-  // --- Step 3: score ---
   console.log('\n🎯 Step 3/6: score');
   try {
     const scoreStats = await cmdScore(ctx, { limit: 100 }, { repos, runId, dryRun: effectiveDryRun });
@@ -805,7 +747,6 @@ async function cmdRun(ctx: WorkspaceContext, options: { dryRun: boolean }): Prom
     console.warn(`⚠️  ${errMsg}`);
   }
 
-  // --- Step 4: tailor ---
   console.log('\n📝 Step 4/6: tailor');
   try {
     const tailorStats = await cmdTailor(ctx, { shortlisted: true }, { repos, runId, dryRun: effectiveDryRun });
@@ -819,7 +760,6 @@ async function cmdRun(ctx: WorkspaceContext, options: { dryRun: boolean }): Prom
     console.warn(`⚠️  ${errMsg}`);
   }
 
-  // --- Step 5: apply ---
   console.log('\n🚀 Step 5/6: apply');
   try {
     const applyStats = await cmdApply(ctx, { repos, runId, dryRun: effectiveDryRun });
@@ -833,7 +773,6 @@ async function cmdRun(ctx: WorkspaceContext, options: { dryRun: boolean }): Prom
     console.warn(`⚠️  ${errMsg}`);
   }
 
-  // --- Step 6: stale-check ---
   console.log('\n⏳ Step 6/6: stale-check');
   try {
     const staleStats = await checkStaleApplications(ctx, {
@@ -848,14 +787,12 @@ async function cmdRun(ctx: WorkspaceContext, options: { dryRun: boolean }): Prom
     console.warn(`⚠️  ${errMsg}`);
   }
 
-  // --- Finish run record ---
   const durationMs = Date.now() - startTime;
   await recordRunFinish(repos, runId, stats, totalTokens, totalCost, errors.length > 0 ? errors.join('; ') : undefined);
 
   console.log(`\n✅ Run complete in ${durationMs}ms`);
   console.log(`   Mode: full | dry-run: ${effectiveDryRun} | ${errors.length > 0 ? errors.length + ' error(s)' : 'OK'}`);
 
-  // --- Send webhook notification ---
   try {
     const webhookCfg = resolveWebhookConfig(
       ctx.preferences as { notifications?: { webhook?: Partial<WebhookConfig> } },
@@ -883,9 +820,6 @@ async function cmdRun(ctx: WorkspaceContext, options: { dryRun: boolean }): Prom
   ctx.close();
 }
 
-// ============================================================================
-// Workspaces Command (Global, no --workspace)
-// ============================================================================
 
 async function cmdWorkspaces(options: { includeExamples?: boolean }): Promise<void> {
   const workspaces = discoverWorkspaces({
@@ -909,14 +843,11 @@ async function cmdWorkspaces(options: { includeExamples?: boolean }): Promise<vo
   }
 }
 
-// ============================================================================
-// Export Metrics Command (Global, anonymized)
-// ============================================================================
 
 async function cmdExportMetrics(options: { format?: 'json' | 'md' }): Promise<void> {
   const allWorkspaces = discoverWorkspaces({
     rootDir: PROJECT_ROOT,
-    includeExamples: false, // Only real workspaces for metrics
+    includeExamples: false, 
   });
 
   if (allWorkspaces.length === 0) {
@@ -924,7 +855,6 @@ async function cmdExportMetrics(options: { format?: 'json' | 'md' }): Promise<vo
     return;
   }
 
-  // Aggregate across workspaces
   let totalJobs = 0;
   let totalApplications = 0;
   const byStatus: Record<string, number> = {};
@@ -979,7 +909,6 @@ async function cmdExportMetrics(options: { format?: 'json' | 'md' }): Promise<vo
   if (options.format === 'json') {
     console.log(JSON.stringify(funnel, null, 2));
   } else {
-    // Markdown format for social sharing
     console.log('# Jobber Metrics (Anonymized)\n');
     console.log(`*Generated: ${funnel.generatedAt}*\n`);
     console.log('## Funnel\n');
@@ -1007,9 +936,6 @@ async function cmdExportMetrics(options: { format?: 'json' | 'md' }): Promise<vo
   }
 }
 
-// ============================================================================
-// CLI Setup
-// ============================================================================
 
 const program = new Command();
 
@@ -1018,25 +944,21 @@ program
   .description('Autonomous job application agent - local-first, privacy-preserving')
   .version('0.1.0');
 
-// Global options
 program
   .option('-w, --workspace <id>', 'Workspace ID (required for pipeline commands)');
 
-// Workspaces command (global)
 program
   .command('workspaces')
   .description('List all discovered workspaces')
   .option('--include-examples', 'Include example workspaces', true)
   .action(cmdWorkspaces);
 
-// Export metrics command (global)
 program
   .command('export-metrics')
   .description('Export anonymized cross-workspace funnel stats (safe for public sharing)')
   .option('-f, --format <format>', 'Output format: json or md', 'md')
   .action(cmdExportMetrics);
 
-// Pipeline commands (require --workspace)
 const pipeline = program
   .command('discover')
   .description('Discover jobs from enabled sources')
@@ -1120,7 +1042,6 @@ program
     ctx.close();
   });
 
-// Serve command (global, serves all workspaces)
 program
   .command('serve')
   .description('Start the local backend REST API server and web dashboard')
@@ -1139,7 +1060,6 @@ program
     });
   });
 
-// Parse and handle errors
 program.parseAsync(process.argv).catch((error) => {
   console.error(`❌ CLI Error: ${error.message}`);
   process.exit(1);

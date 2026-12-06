@@ -29,9 +29,7 @@ interface AlgoliaSearchResponse {
   processingTimeMS: number;
 }
 
-/**
- * Remote/contract keywords for filtering HN posts
- */
+
 const HN_REMOTE_CONTRACT_KEYWORDS = [
   'remote',
   'distributed',
@@ -54,9 +52,7 @@ const HN_REMOTE_CONTRACT_KEYWORDS = [
   'eu',
 ];
 
-/**
- * Job title keywords to match against target titles
- */
+
 const HN_TITLE_KEYWORDS = [
   'engineer',
   'developer',
@@ -77,11 +73,8 @@ const HN_TITLE_KEYWORDS = [
   'senior',
 ];
 
-/**
- * Fetches the latest "Who is Hiring" thread from Algolia.
- */
+
 async function fetchLatestHiringThread(): Promise<AlgoliaHit | null> {
-  // Search for the latest hiring thread by author
   const searchUrl = new URL(`${ALGOLIA_API_URL}/search`);
   searchUrl.searchParams.set('query', HIRING_THREAD_QUERY);
   searchUrl.searchParams.set('tags', `author_${HIRING_THREAD_AUTHOR},story`);
@@ -98,14 +91,12 @@ async function fetchLatestHiringThread(): Promise<AlgoliaHit | null> {
   }
 
   const data = await response.json();
-  // Validate response structure
   if (!data || typeof data !== 'object' || !('hits' in data) || !Array.isArray((data as AlgoliaSearchResponse).hits)) {
     return null;
   }
 
   const searchResponse = data as AlgoliaSearchResponse;
 
-  // Find the most recent hiring thread (should be first hit)
   const hiringThread = searchResponse.hits.find(hit =>
     hit.title.toLowerCase().includes('who is hiring') &&
     hit.author === HIRING_THREAD_AUTHOR
@@ -114,9 +105,7 @@ async function fetchLatestHiringThread(): Promise<AlgoliaHit | null> {
   return hiringThread ?? null;
 }
 
-/**
- * Fetches all comments (job postings) for a hiring thread.
- */
+
 async function fetchThreadComments(threadId: string): Promise<AlgoliaHit[]> {
   const searchUrl = new URL(`${ALGOLIA_API_URL}/search`);
   searchUrl.searchParams.set('query', '');
@@ -134,36 +123,29 @@ async function fetchThreadComments(threadId: string): Promise<AlgoliaHit[]> {
   }
 
   const data = await response.json();
-  // Validate response structure
   if (!data || typeof data !== 'object' || !('hits' in data) || !Array.isArray((data as AlgoliaSearchResponse).hits)) {
     return [];
   }
 
   const searchResponse = data as AlgoliaSearchResponse;
 
-  // Filter to only top-level comments (direct replies to the thread)
-  // These are the actual job postings
   return searchResponse.hits.filter(hit =>
     hit.parent_id !== null &&
     hit.story_id !== null &&
     hit.text !== null &&
-    hit.text.length > 100 // Filter out very short comments
+    hit.text.length > 100 
   );
 }
 
-/**
- * Extracts structured job info from an HN comment text.
- */
+
 function parseHnJobComment(comment: AlgoliaHit, targetTitles: string[]): Partial<RawJobPosting> | null {
   const text = comment.text ?? '';
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
 
   if (lines.length < 2) return null;
 
-  // First line often contains company and title
   const firstLine = lines[0]!;
 
-  // Try to extract company name (often in format "Company Name - Title" or "Company Name | Title")
   let company = 'Unknown Company';
   let title = 'Software Engineer';
 
@@ -181,13 +163,10 @@ function parseHnJobComment(comment: AlgoliaHit, targetTitles: string[]): Partial
   }
 
   if (!foundSeparator) {
-    // Try to extract from title field
     title = comment.title || 'Software Engineer';
-    // Try to extract company from first line
     company = firstLine.split(' ').slice(0, 3).join(' ');
   }
 
-  // Extract location
   let location = '';
   const locationPatterns = [
     /(?:location|based in|located in|office in)\s*[:|]\s*([^\n]+)/i,
@@ -203,26 +182,21 @@ function parseHnJobComment(comment: AlgoliaHit, targetTitles: string[]): Partial
     }
   }
 
-  // Extract URL if present
   let applyUrl = comment.url ?? `https://news.ycombinator.com/item?id=${comment.objectID}`;
   const urlMatch = text.match(/https?:\/\/[^\s)]+/);
   if (urlMatch) {
     applyUrl = urlMatch[0];
   }
 
-  // Determine contract types
   const contractTypes = extractContractTypes(text);
 
-  // Determine remote policy
   const remotePolicy = determineRemotePolicy(text, location);
 
-  // Check if matches target titles
   const titleLower = title.toLowerCase();
   const matchesTargetTitle = targetTitles.some(target =>
     titleLower.includes(target.toLowerCase())
   );
 
-  // Also check for engineering keywords
   const hasEngineeringKeyword = HN_TITLE_KEYWORDS.some(kw =>
     titleLower.includes(kw) || text.toLowerCase().includes(kw)
   );
@@ -231,7 +205,6 @@ function parseHnJobComment(comment: AlgoliaHit, targetTitles: string[]): Partial
     return null;
   }
 
-  // Filter out onsite-only jobs (we only want remote/contractor roles)
   const lowerText = text.toLowerCase();
   const onsiteKeywords = ['onsite', 'on-site', 'office required', 'in office', 'onsite only', 'on-site only'];
   if (onsiteKeywords.some(kw => lowerText.includes(kw)) && !lowerText.includes('remote')) {
@@ -323,19 +296,15 @@ function detectAtsType(url: string): AtsType | null {
   return null;
 }
 
-/**
- * HN Hiring Source - Fetches latest "Who is Hiring" thread from Hacker News via Algolia API
- * and extracts remote/contractor postings.
- */
+
 export class HnHiringSource implements JobSource {
-  readonly name: 'hn_hiring' = 'hn_hiring';
-  readonly track: 'us_remote' = 'us_remote';
+  readonly name = 'hn_hiring' as const;
+  readonly track = 'us_remote' as const;
 
   async discover(prefs: Preferences): Promise<RawJobPosting[]> {
     const trackConfig = prefs.tracks[this.track];
     const targetTitles = trackConfig.targetTitles;
 
-    // Fetch the latest hiring thread
     const thread = await fetchLatestHiringThread();
     if (!thread) {
       console.warn('[HN Hiring] No hiring thread found');
@@ -344,11 +313,9 @@ export class HnHiringSource implements JobSource {
 
     console.log(`[HN Hiring] Found thread: ${thread.title} (${thread.objectID})`);
 
-    // Fetch all comments from the thread
     const comments = await fetchThreadComments(thread.objectID);
     console.log(`[HN Hiring] Fetched ${comments.length} comments`);
 
-    // Parse each comment for job postings
     const postings: RawJobPosting[] = [];
 
     for (const comment of comments) {

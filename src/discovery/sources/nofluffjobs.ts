@@ -47,12 +47,12 @@ export function mapEmploymentType(type: string): ContractType | null {
   const mapping: Record<string, ContractType> = {
     b2b: 'b2b',
     uop: 'uop',
-    mandatecontract: 'b2b', // umowa zlecenie
-    umowazlecenie: 'b2b', // umowa zlecenie
+    mandatecontract: 'b2b', 
+    umowazlecenie: 'b2b', 
     contract: 'b2b',
-    uod: 'b2b', // umowa o dzieło
-    umowaodzielo: 'b2b', // umowa o dzieło
-    umowaodzieło: 'b2b', // umowa o dzieło (with Polish character)
+    uod: 'b2b', 
+    umowaodzielo: 'b2b', 
+    umowaodzieło: 'b2b', 
   };
   return mapping[normalized] ?? normalizeContractType(type);
 }
@@ -73,9 +73,8 @@ export function mapLocation(posting: NoFluffJobsPosting): { location: string; re
     location += `, ${countries.join(', ')}`;
   }
 
-  let remotePolicy: RemotePolicy = 'unknown';
+  let remotePolicy: RemotePolicy;
   if (isRemote) {
-    // Check if Poland-specific remote
     if (countries.some(c => c.toLowerCase().includes('poland') || c.toLowerCase() === 'pl')) {
       remotePolicy = 'remote_pl';
     } else if (countries.some(c => {
@@ -87,7 +86,7 @@ export function mapLocation(posting: NoFluffJobsPosting): { location: string; re
       remotePolicy = 'remote_global';
     }
   } else if (cities.some(c => c.toLowerCase().includes('krakow') || c.toLowerCase().includes('kraków'))) {
-    remotePolicy = 'hybrid'; // Assuming hybrid if onsite in Krakow
+    remotePolicy = 'hybrid'; 
   } else {
     remotePolicy = 'onsite';
   }
@@ -109,7 +108,7 @@ export function extractSalary(posting: NoFluffJobsPosting): { salaryMin: number 
 function mapRemotePolicyFromEmploymentType(employmentTypes: Array<{ type: string; name: string }>): RemotePolicy {
   const types = employmentTypes.map(e => e.type.toLowerCase());
   if (types.some(t => t.includes('remote'))) {
-    return 'remote_pl'; // Default to Poland remote for NoFluffJobs
+    return 'remote_pl'; 
   }
   return 'unknown';
 }
@@ -137,7 +136,6 @@ export class NoFluffJobsSource implements JobSource {
 
     const allPostings: RawJobPosting[] = [];
 
-    // Fetch first few pages (limit to 3 pages to avoid too many requests)
     for (let page = 1; page <= 3; page++) {
       try {
         const response = await this.fetchPage(page, targetTitles, contractTypes);
@@ -145,7 +143,7 @@ export class NoFluffJobsSource implements JobSource {
         allPostings.push(...postings);
 
         if (postings.length === 0 || response.postings.length < response.limit) {
-          break; // No more results
+          break; 
         }
       } catch (error) {
         console.error(`[NoFluffJobs] Failed to fetch page ${page}:`, error);
@@ -161,7 +159,6 @@ export class NoFluffJobsSource implements JobSource {
     targetTitles: string[],
     contractTypes: string[]
   ): Promise<NoFluffJobsResponse> {
-    // Build criteria search from target titles
     const criteriaSearch = targetTitles.join(' OR ');
 
     const body = {
@@ -170,12 +167,12 @@ export class NoFluffJobsSource implements JobSource {
       limit: 50,
       salaryCurrency: 'PLN',
       salaryPeriod: 'monthly',
-      region: 'pl', // Poland
+      region: 'pl', 
       employmentTypes: contractTypes.map(t => t.toLowerCase()),
       seniority: [],
       technology: [],
-      city: ['Krakow', 'Kraków'], // Focus on Krakow
-      remote: true, // Include remote
+      city: ['Krakow', 'Kraków'], 
+      remote: true, 
     };
 
     const response = await fetch(this.baseUrl, {
@@ -201,7 +198,6 @@ export class NoFluffJobsSource implements JobSource {
     const results: RawJobPosting[] = [];
 
     for (const posting of postings) {
-      // Check for excluded keywords in description/title
       const searchText = `${posting.name} ${posting.technology} ${posting.description}`.toLowerCase();
       if (excludeKeywords.some(kw => searchText.includes(kw.toLowerCase()))) {
         continue;
@@ -210,7 +206,6 @@ export class NoFluffJobsSource implements JobSource {
       const { location, remotePolicy } = mapLocation(posting);
       const { salaryMin, salaryMax, salaryCurrency } = extractSalary(posting);
 
-      // Map employment types
       const contractTypes: ContractType[] = [];
       for (const et of posting.employmentTypes) {
         const mapped = mapEmploymentType(et.type);
@@ -219,7 +214,6 @@ export class NoFluffJobsSource implements JobSource {
         }
       }
 
-      // If no contract types mapped, default to B2B for Poland
       if (contractTypes.length === 0) {
         contractTypes.push('b2b');
       }

@@ -95,8 +95,8 @@ async function waitForTabReady(tabId: string, timeout = 30000): Promise<void> {
           return;
         }
       }
-    } catch {
-      // Ignore errors, keep waiting
+    } catch (_err) {
+      void _err;
     }
     await new Promise(r => setTimeout(r, 1000));
   }
@@ -159,7 +159,6 @@ export function extractSalary(employmentTypes: Array<{ type: string; salary?: { 
       salaryCurrency: b2bSalary.salary.currency.toUpperCase(),
     };
   }
-  // Fallback to first salary
   const anySalary = employmentTypes.find(et => et.salary);
   if (anySalary?.salary) {
     return {
@@ -200,18 +199,15 @@ export class JustJoinSource implements JobSource {
 
     const allPostings: RawJobPosting[] = [];
 
-    // Try to fetch from API first (might work if not blocked)
     try {
       const apiPostings = await this.fetchFromApi(targetTitles);
       allPostings.push(...apiPostings);
     } catch (apiError) {
       console.log('[JustJoin.it] API blocked, falling back to camofox-browser:', apiError);
-      // Fall back to camofox-browser
       const browserPostings = await this.fetchWithBrowser(targetTitles, excludeKeywords);
       allPostings.push(...browserPostings);
     }
 
-    // Deduplicate by externalId
     const seen = new Set<string>();
     return allPostings.filter(p => {
       if (seen.has(p.externalId)) return false;
@@ -221,13 +217,11 @@ export class JustJoinSource implements JobSource {
   }
 
   private async fetchFromApi(targetTitles: string[]): Promise<RawJobPosting[]> {
-    // Try the JustJoin.it API
     const params = new URLSearchParams({
       page: '1',
       per_page: '50',
       city: 'Krakow',
       remote: 'true',
-      // Add skill filters based on target titles
     });
 
     const response = await fetch(`${this.baseUrl}/api/offers?${params}`, {
@@ -246,14 +240,12 @@ export class JustJoinSource implements JobSource {
   }
 
   private async fetchWithBrowser(targetTitles: string[], excludeKeywords: string[]): Promise<RawJobPosting[]> {
-    // Search URL for Krakow + remote + English-friendly
     const searchUrl = `${this.baseUrl}/offers?city=Krakow&remote=true&keyword=${encodeURIComponent(targetTitles.join(' OR '))}`;
 
     const tabId = await createCamofoxTab(searchUrl);
     try {
       await waitForTabReady(tabId);
 
-      // Extract job listings from the page
       const schema = {
         type: 'object',
         properties: {
@@ -299,7 +291,6 @@ export class JustJoinSource implements JobSource {
     const results: RawJobPosting[] = [];
 
     for (const offer of offers) {
-      // Filter for English-friendly (no Polish language requirement in description)
       const descLower = offer.description.toLowerCase();
       if (descLower.includes('polish') || descLower.includes('polski') || descLower.includes('język polski')) {
         continue;
@@ -378,7 +369,6 @@ export class JustJoinSource implements JobSource {
       const remotePolicy = normalizeRemotePolicy(job.workplaceType);
       const location = job.location || 'Krakow';
 
-      // Parse salary string if present
       let salaryMin: number | null = null;
       let salaryMax: number | null = null;
       let salaryCurrency: string | null = null;
@@ -405,7 +395,7 @@ export class JustJoinSource implements JobSource {
         salaryMin,
         salaryMax,
         salaryCurrency,
-        descriptionMd: '', // Will be fetched separately if needed
+        descriptionMd: '', 
         atsType: detectAtsType(applyUrl),
         discoveredAt: Date.now(),
         metadata: {
