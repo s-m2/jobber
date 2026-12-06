@@ -6,9 +6,9 @@ import type { CandidateProfile, ExperienceEntry, EducationEntry, ProjectEntry, S
 export const TailoredExperienceEntrySchema = z.object({
   title: z.string().min(1),
   company: z.string().min(1),
-  companyLocation: z.string().optional(),
+  companyLocation: z.string().nullable().optional(),
   startDate: z.string().min(1),
-  endDate: z.string().optional(),
+  endDate: z.string().nullable().optional(),
   isCurrent: z.boolean(),
   bullets: z.array(z.string()),
   technologies: z.array(z.string()),
@@ -20,10 +20,10 @@ export type TailoredExperienceEntry = z.infer<typeof TailoredExperienceEntrySche
 export const TailoredEducationEntrySchema = z.object({
   degree: z.string().min(1),
   institution: z.string().min(1),
-  location: z.string().optional(),
+  location: z.string().nullable().optional(),
   startDate: z.string().min(1),
-  endDate: z.string().optional(),
-  thesis: z.string().optional(),
+  endDate: z.string().nullable().optional(),
+  thesis: z.string().nullable().optional(),
   relevanceScore: z.number().min(0).max(100),
 });
 
@@ -31,9 +31,9 @@ export type TailoredEducationEntry = z.infer<typeof TailoredEducationEntrySchema
 
 export const TailoredProjectEntrySchema = z.object({
   name: z.string().min(1),
-  description: z.string().optional(),
+  description: z.string().nullable().optional(),
   technologies: z.array(z.string()),
-  url: z.string().url().optional(),
+  url: z.string().nullable().optional(),
   relevanceScore: z.number().min(0).max(100),
 });
 
@@ -75,7 +75,7 @@ export const TailoredResumeSchema = z.object({
       eu: z.array(z.string()).default([]),
     }).default({ us: [], eu: [] }),
   }),
-  summary: z.string().min(1),
+  summary: z.string().min(1).max(1000),
   experience: z.array(TailoredExperienceEntrySchema).default([]),
   education: z.array(TailoredEducationEntrySchema).default([]),
   projects: z.array(TailoredProjectEntrySchema).default([]),
@@ -265,42 +265,42 @@ export async function tailorResume(
       llmSmartCall({
         schema: z.array(TailoredExperienceEntrySchema),
         systemPrompt:
-          'You are an expert resume writer. Select and tailor experience entries for a targeted resume. Never invent facts. Only reword and select from provided data.',
+          'You are an expert resume writer. Select and tailor experience entries for a targeted resume. Never invent facts. Only reword and select from provided data. Return a JSON array [ ... ] of experience entries, NOT a single object.',
         userPrompt: buildExperiencePrompt(profile, job),
         temperature: 0.2,
-        maxTokens: 3000,
+        maxTokens: 4096,
       }),
       llmSmartCall({
         schema: z.array(TailoredEducationEntrySchema),
         systemPrompt:
-          'You are an expert resume writer. Select and score education entries for a targeted resume. Never invent facts.',
+          'You are an expert resume writer. Select and score education entries for a targeted resume. Never invent facts. Return a JSON array [ ... ] of education entries, NOT a single object.',
         userPrompt: buildEducationPrompt(profile, job),
         temperature: 0.1,
-        maxTokens: 1500,
+        maxTokens: 3000,
       }),
       llmSmartCall({
         schema: z.array(TailoredProjectEntrySchema),
         systemPrompt:
-          'You are an expert resume writer. Select and score project entries for a targeted resume. Never invent facts.',
+          'You are an expert resume writer. Select and score project entries for a targeted resume. Never invent facts. Return a JSON array [ ... ] of project entries, NOT a single object.',
         userPrompt: buildProjectsPrompt(profile, job),
         temperature: 0.1,
-        maxTokens: 1500,
+        maxTokens: 3000,
       }),
       llmSmartCall({
         schema: TailoredSkillsSchema,
         systemPrompt:
-          'You are an expert resume writer. Select and prioritize skills for a targeted resume. Never add skills not in the CV.',
+          'You are an expert resume writer. Select and prioritize skills for a targeted resume. Never add skills not in the CV. Return a JSON object.',
         userPrompt: buildSkillsPrompt(profile, job),
         temperature: 0.1,
-        maxTokens: 2000,
+        maxTokens: 3000,
       }),
       llmSmartCall({
-        schema: z.object({ summary: z.string().min(50).max(500) }),
+        schema: z.object({ summary: z.string().min(50).max(1000) }),
         systemPrompt:
-          'You are an expert resume writer. Write a tailored professional summary. Never invent facts or skills.',
+          'You are an expert resume writer. Write a tailored professional summary. Never invent facts or skills. Keep the summary under 500 characters total. Return JSON: { "summary": "string" }.',
         userPrompt: buildSummaryPrompt(profile, job),
         temperature: 0.3,
-        maxTokens: 500,
+        maxTokens: 1500,
       }),
     ]);
 
@@ -335,9 +335,11 @@ export async function tailorResume(
       citizenship: profile.contact.citizenship,
       workAuthorization: profile.contact.workAuthorization,
     },
-    summary: summaryResult.data.summary,
+    summary: summaryResult.data.summary.slice(0, 500),
     experience: experienceResult.data.map((e) => ({
       ...e,
+      companyLocation: e.companyLocation ?? undefined,
+      endDate: e.endDate ?? undefined,
       isCurrent: e.isCurrent ?? false,
       bullets: e.bullets ?? [],
       technologies: e.technologies ?? [],
@@ -345,13 +347,21 @@ export async function tailorResume(
     })),
     education: educationResult.data.map((e) => ({
       ...e,
+      location: e.location ?? undefined,
+      endDate: e.endDate ?? undefined,
+      thesis: e.thesis ?? undefined,
       relevanceScore: e.relevanceScore ?? 50,
     })),
-    projects: projectsResult.data.map((p) => ({
-      ...p,
-      technologies: p.technologies ?? [],
-      relevanceScore: p.relevanceScore ?? 50,
-    })),
+    projects: projectsResult.data.map((p) => {
+      const url = p.url ? String(p.url).trim() : undefined;
+      const urlValid = url ? /^https?:\/\//i.test(url) : true;
+      return {
+        ...p,
+        url: urlValid ? url : undefined,
+        technologies: p.technologies ?? [],
+        relevanceScore: p.relevanceScore ?? 50,
+      };
+    }),
     skills: {
       languages: skillsResult.data.languages ?? [],
       frontend: skillsResult.data.frontend ?? [],

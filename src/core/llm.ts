@@ -117,13 +117,16 @@ export class LLMClient {
           ],
           temperature,
           max_tokens: maxTokens,
-          response_format: { type: 'json_object' },
         });
 
         const responseModel = completion.model ?? model;
 
         const content = completion.choices[0]?.message?.content;
         if (!content) {
+          const reasoning = (completion.choices[0]?.message as any)?.reasoning;
+          if (reasoning && typeof reasoning === 'string' && reasoning.trim().length > 0) {
+            throw new Error(`Empty response from LLM (reasoning only, no content): ${reasoning.slice(0, 200)}`);
+          }
           throw new Error('Empty response from LLM');
         }
 
