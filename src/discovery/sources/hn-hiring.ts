@@ -11,8 +11,9 @@ interface AlgoliaHit {
   created_at: string;
   title: string;
   url: string | null;
-  text: string | null;
-  children: AlgoliaHit[];
+  text?: string | null;
+  comment_text?: string | null;
+  children?: AlgoliaHit[];
   story_id: number | null;
   parent_id: number | null;
 }
@@ -75,7 +76,7 @@ const HN_TITLE_KEYWORDS = [
 
 
 async function fetchLatestHiringThread(): Promise<AlgoliaHit | null> {
-  const searchUrl = new URL(`${ALGOLIA_API_URL}/search`);
+  const searchUrl = new URL(`${ALGOLIA_API_URL}/search_by_date`);
   searchUrl.searchParams.set('query', HIRING_THREAD_QUERY);
   searchUrl.searchParams.set('tags', `author_${HIRING_THREAD_AUTHOR},story`);
   searchUrl.searchParams.set('hitsPerPage', '10');
@@ -129,17 +130,28 @@ async function fetchThreadComments(threadId: string): Promise<AlgoliaHit[]> {
 
   const searchResponse = data as AlgoliaSearchResponse;
 
-  return searchResponse.hits.filter(hit =>
-    hit.parent_id !== null &&
-    hit.story_id !== null &&
-    hit.text !== null &&
-    hit.text.length > 100 
-  );
+  return searchResponse.hits.filter(hit => {
+    const body = hit.comment_text ?? hit.text;
+    return (
+      hit.parent_id !== null &&
+      hit.story_id !== null &&
+      typeof body === 'string' &&
+      body.length > 100
+    );
+  });
 }
 
 
 function parseHnJobComment(comment: AlgoliaHit, targetTitles: string[]): Partial<RawJobPosting> | null {
-  const text = comment.text ?? '';
+  const rawText = comment.comment_text ?? comment.text ?? '';
+  const text = rawText
+    .replace(/<p>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&#x2F;/g, '/');
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
 
   if (lines.length < 2) return null;

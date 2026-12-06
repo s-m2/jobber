@@ -40,21 +40,32 @@ interface WWRFeedResponse {
 }
 
 interface HimalayasJob {
-  id: string;
+  id?: string;
+  guid?: string;
   title: string;
-  company: string;
-  company_logo: string;
-  url: string;
-  apply_url: string;
-  location: string;
-  job_type: string;
-  salary_min: number | null;
-  salary_max: number | null;
-  salary_currency: string | null;
+  company?: string;
+  companyName?: string;
+  company_logo?: string;
+  companyLogo?: string;
+  url?: string;
+  apply_url?: string;
+  applicationLink?: string;
+  location?: string;
+  locationRestrictions?: string[];
+  job_type?: string;
+  employmentType?: string;
+  salary_min?: number | null;
+  minSalary?: number | null;
+  salary_max?: number | null;
+  maxSalary?: number | null;
+  salary_currency?: string | null;
+  currency?: string | null;
   description: string;
-  tags: string[];
-  is_featured: boolean;
-  published_at: string;
+  tags?: string[];
+  categories?: string[];
+  is_featured?: boolean;
+  published_at?: string;
+  pubDate?: number | string;
 }
 
 interface HimalayasFeedResponse {
@@ -63,9 +74,9 @@ interface HimalayasFeedResponse {
 
 
 const FEED_URLS = {
-  remotive: 'https://remotive.io/api/remote-jobs',
+  remotive: 'https://remotive.com/api/remote-jobs',
   wwr: 'https://weworkremotely.com/categories/remote-programming-jobs.json',
-  himalayas: 'https://himalayas.app/jobs/api?search=&remote=true&job_type=full-time&category=software-development',
+  himalayas: 'https://himalayas.app/jobs/api?limit=50',
 } as const;
 
 
@@ -224,16 +235,18 @@ export class RemotiveSource implements JobSource {
       const data = await fetchJson<RemotiveFeedResponse>(FEED_URLS.remotive);
       const postings: RawJobPosting[] = [];
 
-      for (const job of data.jobs) {
-        const title = job.title;
-        const description = job.description;
-        const combinedText = `${title} ${description} ${job.tags.join(' ')}`;
+      for (const job of data.jobs ?? []) {
+        const title = job.title ?? '';
+        const description = job.description ?? '';
+        const tags = Array.isArray(job.tags) ? job.tags : [];
+        const reqLocation = job.candidate_required_location ?? '';
+        const combinedText = `${title} ${description} ${tags.join(' ')}`;
 
         if (!matchesTargetTitles(title, targetTitles) && !hasEngineeringKeywords(combinedText)) {
           continue;
         }
 
-        if (!hasRemoteContractKeywords(combinedText) && !job.candidate_required_location.toLowerCase().includes('anywhere')) {
+        if (!hasRemoteContractKeywords(combinedText) && !reqLocation.toLowerCase().includes('anywhere')) {
           continue;
         }
 
@@ -353,43 +366,62 @@ export class HimalayasSource implements JobSource {
       const data = await fetchJson<HimalayasFeedResponse>(FEED_URLS.himalayas);
       const postings: RawJobPosting[] = [];
 
-      for (const job of data.jobs) {
-        const title = job.title;
-        const description = job.description;
-        const combinedText = `${title} ${description} ${job.tags.join(' ')}`;
+      for (const job of data.jobs ?? []) {
+        const title = job.title ?? '';
+        const description = job.description ?? '';
+        const tags = Array.isArray(job.tags) ? job.tags : Array.isArray(job.categories) ? job.categories : [];
+        const location =
+          job.location ??
+          (Array.isArray(job.locationRestrictions) && job.locationRestrictions.length > 0
+            ? job.locationRestrictions.join(', ')
+            : 'Worldwide');
+        const applyUrl = job.apply_url ?? job.applicationLink ?? job.guid ?? job.url ?? '';
+        const sourceUrl = job.url ?? job.guid ?? applyUrl;
+        const company = job.company ?? job.companyName ?? 'Unknown Company';
+        const jobId = job.id ?? job.guid ?? `${company}_${title}`;
+        const combinedText = `${title} ${description} ${tags.join(' ')}`;
+
+        if (!applyUrl) {
+          continue;
+        }
 
         if (!matchesTargetTitles(title, targetTitles) && !hasEngineeringKeywords(combinedText)) {
           continue;
         }
 
-        if (!hasRemoteContractKeywords(combinedText) && !job.location.toLowerCase().includes('anywhere')) {
+        if (!hasRemoteContractKeywords(combinedText) && !location.toLowerCase().includes('anywhere') && !location.toLowerCase().includes('worldwide')) {
           continue;
         }
 
         const contractTypes = extractContractTypes(combinedText);
-        const remotePolicy = determineRemotePolicy(combinedText, job.location);
-        const atsType = detectAtsType(job.apply_url);
+        const remotePolicy = determineRemotePolicy(combinedText, location);
+        const atsType = detectAtsType(applyUrl);
+        const publishedMs =
+          typeof job.pubDate === 'number'
+            ? job.pubDate * 1000
+            : job.published_at
+              ? new Date(job.published_at).getTime()
+              : Date.now();
 
         const posting: RawJobPosting = {
-          externalId: `himalayas_${job.id}`,
-          applyUrl: job.apply_url,
-          sourceUrl: job.url,
-          company: job.company,
+          externalId: `himalayas_${jobId}`,
+          applyUrl,
+          sourceUrl,
+          company,
           title,
           track: this.track,
           contractTypes: contractTypes.length > 0 ? contractTypes : ['b2b', '1099'],
-          location: job.location,
+          location,
           remotePolicy,
-          salaryMin: job.salary_min,
-          salaryMax: job.salary_max,
-          salaryCurrency: job.salary_currency,
+          salaryMin: job.salary_min ?? job.minSalary ?? null,
+          salaryMax: job.salary_max ?? job.maxSalary ?? null,
+          salaryCurrency: job.salary_currency ?? job.currency ?? null,
           descriptionMd: description,
           atsType,
-          discoveredAt: new Date(job.published_at).getTime(),
+          discoveredAt: Number.isNaN(publishedMs) ? Date.now() : publishedMs,
           metadata: {
-            himalayasJobType: job.job_type,
-            himalayasTags: job.tags,
-            himalayasFeatured: job.is_featured,
+            himalayasJobType: job.job_type ?? job.employmentType ?? null,
+            himalayasTags: tags,
           },
         };
 
