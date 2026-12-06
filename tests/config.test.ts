@@ -204,6 +204,9 @@ FAST_MODEL=gpt-4o-mini
 SMART_MODEL=gpt-4o
 `;
       writeFileSync(TEST_ENV_PATH, envContent);
+      delete process.env.OPENROUTER_API_KEY;
+      delete process.env.FAST_MODEL;
+      delete process.env.SMART_MODEL;
 
       // Use the example preferences file
       const config = getConfig({
