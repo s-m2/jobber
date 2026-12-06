@@ -5,9 +5,6 @@ import { z } from 'zod';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 
-// ============================================================================
-// Zod Schemas for CandidateProfile
-// ============================================================================
 
 export const ContactInfoSchema = z.object({
   fullName: z.string().min(1),
@@ -112,12 +109,8 @@ export const CandidateProfileSchema = z.object({
 
 export type CandidateProfile = z.infer<typeof CandidateProfileSchema>;
 
-// ============================================================================
-// Parsing Utilities
-// ============================================================================
 
 function normalizeDate(dateStr: string): string {
-  // Remove markdown bold markers and normalize dashes
   const cleaned = dateStr.trim().replace(/\*/g, '').replace(/[–—]/g, '-');
   
   if (cleaned.toLowerCase() === 'present') {
@@ -173,7 +166,6 @@ function parseDateRange(dateRange: string): { startDate: string; endDate: string
   }
   
   const endDate = normalizeDate(parts[1]);
-  // If normalizeDate returns "Present", treat as current
   if (endDate === 'Present') {
     return { startDate, endDate: undefined, isCurrent: true };
   }
@@ -217,7 +209,6 @@ function parseContactInfo(headerContent: string): ContactInfo {
   let github = '';
   if (lines.length > 2) {
     const line2 = lines[2]!;
-    // Match LinkedIn URL before the | or end of string, excluding markdown **
     const linkedinMatch = line2.match(/LinkedIn:\s*\*?\*?([^|*]+)/i);
     const githubMatch = line2.match(/GitHub:\s*\*?\*?([^|*]+)/i);
     if (linkedinMatch && linkedinMatch[1]) {
@@ -231,10 +222,9 @@ function parseContactInfo(headerContent: string): ContactInfo {
   }
   
   let citizenship: string[] = [];
-  let workAuth = { us: [] as string[], eu: [] as string[] };
+  const workAuth = { us: [] as string[], eu: [] as string[] };
   if (lines.length > 3) {
     const line3 = lines[3]!;
-    // Match citizenship before the | or end, excluding markdown **
     const citizenshipMatch = line3.match(/Citizenship:\s*\*?\*?([^|*]+)/i);
     const workAuthMatch = line3.match(/Work Auth:\s*\*?\*?(.+)$/i);
     if (citizenshipMatch && citizenshipMatch[1]) {
@@ -244,8 +234,8 @@ function parseContactInfo(headerContent: string): ContactInfo {
       const authText = workAuthMatch[1].replace(/\*/g, '');
       const usMatch = authText.match(/US\s*\(([^)]+)\)/i);
       const euMatch = authText.match(/EU\s*\(([^)]+)\)/i);
-      if (usMatch && usMatch[1]) workAuth.us = usMatch[1].split(/[\/,]/).map(s => s.trim().toUpperCase()).filter(Boolean);
-      if (euMatch && euMatch[1]) workAuth.eu = euMatch[1].split(/[\/,]/).map(s => s.trim().toUpperCase()).filter(Boolean);
+      if (usMatch && usMatch[1]) workAuth.us = usMatch[1].split(/[,/]/).map(s => s.trim().toUpperCase()).filter(Boolean);
+      if (euMatch && euMatch[1]) workAuth.eu = euMatch[1].split(/[,/]/).map(s => s.trim().toUpperCase()).filter(Boolean);
     }
   }
   
@@ -299,7 +289,6 @@ function parseExperience(content: string): ExperienceEntry[] {
     const bullets: string[] = [];
     for (let i = 2; i < lines.length; i++) {
       const line = lines[i]!;
-      // Skip separator lines and non-bullet lines
       if (line === '---') continue;
       if (line.startsWith('-') || line.startsWith('•') || line.startsWith('*')) {
         bullets.push(line.replace(/^[-•*]\s*/, ''));
@@ -330,32 +319,25 @@ function parseEducation(content: string): EducationEntry[] {
   
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    // Look for degree line: **Degree Name** | Institution, Location
     const degreeMatch = line.match(/^\*\*([^*]+)\*\*\s*\|\s*(.+)$/);
     if (!degreeMatch || !degreeMatch[1] || !degreeMatch[2]) continue;
     
     const degree = degreeMatch[1]!.trim();
     const institutionLine = degreeMatch[2]!.trim();
     
-    // Next line should be date range: **2014 – 2016** | Thesis: ...
     let startDate = '';
     let endDate = '';
     let thesis = '';
-    let institution = '';
     let location = '';
     
-    // Parse institution and location from the first line
     const instParts = institutionLine.split(',').map(p => p.trim());
-    institution = instParts[0]!;
+    const institution = instParts[0]!;
     if (instParts.length > 1) {
       location = instParts.slice(1).join(', ');
     }
     
-    // Check next line for date/thesis
     if (i + 1 < lines.length) {
       const nextLine = lines[i + 1]!;
-      // Match date range: **2014 – 2016** | Thesis: ...
-      // Or year only: **2018**
       const dateRangeMatch = nextLine.match(/^\*\*(\d{4})\s*[–—-]\s*(\d{4}|Present)\*\*(?:\s*\|\s*(.+))?$/);
       const yearOnlyMatch = nextLine.match(/^\*\*(\d{4})\*\*$/);
       
@@ -367,11 +349,11 @@ function parseEducation(content: string): EducationEntry[] {
         if (thesisMatch && thesisMatch[1]) {
           thesis = thesisMatch[1];
         }
-        i++; // Skip the date line
+        i++; 
       } else if (yearOnlyMatch) {
         startDate = yearOnlyMatch[1]!;
         endDate = yearOnlyMatch[1]!;
-        i++; // Skip the date line
+        i++; 
       }
     }
     
@@ -391,7 +373,6 @@ function parseEducation(content: string): EducationEntry[] {
 }
 
 function splitSkillsLine(line: string): string[] {
-  // Split on commas but respect parentheses
   const items: string[] = [];
   let current = '';
   let parenDepth = 0;
@@ -599,9 +580,6 @@ function buildFactInventory(
   };
 }
 
-// ============================================================================
-// Public API
-// ============================================================================
 
 let cachedProfile: CandidateProfile | null = null;
 let cachedProfilePath: string | null = null;
@@ -619,7 +597,8 @@ export function parseCV(cvPath?: string): CandidateProfile {
   } catch (error) {
     throw new Error(
       `Failed to read CV file at ${path}. ` +
-      `Copy profile/CV.md.example to profile/CV.md and customize it.`
+      `Copy profile/CV.md.example to profile/CV.md and customize it.`,
+      { cause: error }
     );
   }
   

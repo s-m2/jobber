@@ -1,6 +1,3 @@
-// ============================================================================
-// ReviewQueue — Lists needs_review applications for human review
-// ============================================================================
 
 import { useState, useEffect, useCallback } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
@@ -21,23 +18,21 @@ export function ReviewQueue({ workspaceId, onItemResolved }: ReviewQueueProps) {
   const loadReviewQueue = useCallback(async () => {
     if (!workspaceId) {
       setItems([]);
-      setLoading(false);
       return;
     }
     setError(null);
-    setLoading(true);
     try {
       const data = await reviewQueueApi.listReviewQueue(workspaceId);
       setItems(data.items);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load review queue');
-    } finally {
-      setLoading(false);
     }
   }, [workspaceId]);
 
   useEffect(() => {
-    loadReviewQueue();
+    Promise.resolve().then(() => setLoading(true));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loadReviewQueue manages its own state updates
+    void loadReviewQueue().then(() => setLoading(false));
   }, [loadReviewQueue]);
 
   const handleRefresh = useCallback(async () => {

@@ -1,12 +1,3 @@
-// ============================================================================
-// Review Queue Routes
-//
-// Endpoints for human review of applications escalated to `needs_review`:
-//   GET    /api/workspaces/:ws/review-queue          List needs_review apps
-//   POST   /api/workspaces/:ws/review-queue/:applicationId/answers   Upsert answers -> qaMemory
-//   POST   /api/workspaces/:ws/review-queue/:applicationId/resolve   Transition to applying/applied/skipped
-//   GET    /api/workspaces/:ws/review-queue/:applicationId/receipt.png  Serve receipt screenshot
-// ============================================================================
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -44,7 +35,6 @@ export async function registerReviewQueueRoutes(
 ) {
   const manager = opts?.manager ?? new WorkspaceManager({ includeExamples: true });
 
-  // GET /api/workspaces/:ws/review-queue - List needs_review applications enriched with job + payload
   app.get('/api/workspaces/:ws/review-queue', async (request, reply) => {
     const { ws } = request.params as { ws: string };
 
@@ -82,9 +72,6 @@ export async function registerReviewQueueRoutes(
     }
   });
 
-  // POST /api/workspaces/:ws/review-queue/:applicationId/answers
-  // Upsert human-reviewed answers into qaMemory (source: user_review) and
-  // merge them into the application's submittedAnswersJson.
   app.post(
     '/api/workspaces/:ws/review-queue/:applicationId/answers',
     async (request, reply) => {
@@ -106,8 +93,6 @@ export async function registerReviewQueueRoutes(
         ) as NeedsReviewPayload) ?? {};
         const pendingQuestions = payload.pendingQuestions ?? [];
 
-        // Upsert each answered question into qaMemory so the form engine
-        // can reuse it on future apply attempts.
         const now = Date.now();
         for (const question of pendingQuestions) {
           const answer = body.answers[question.fieldRef];
@@ -121,7 +106,6 @@ export async function registerReviewQueueRoutes(
           });
         }
 
-        // Merge answers into submittedAnswersJson (keyed by field label).
         const submittedAnswers: Record<string, string> = {};
         for (const question of pendingQuestions) {
           const answer = body.answers[question.fieldRef];
@@ -151,8 +135,6 @@ export async function registerReviewQueueRoutes(
     }
   );
 
-  // POST /api/workspaces/:ws/review-queue/:applicationId/resolve
-  // Transition the application to applying / applied / skipped.
   app.post(
     '/api/workspaces/:ws/review-queue/:applicationId/resolve',
     async (request, reply) => {
@@ -198,8 +180,6 @@ export async function registerReviewQueueRoutes(
     }
   );
 
-  // GET /api/workspaces/:ws/review-queue/:applicationId/receipt.png
-  // Serve the camofox receipt screenshot for a needs_review application.
   app.get(
     '/api/workspaces/:ws/review-queue/:applicationId/receipt.png',
     async (request, reply) => {
@@ -224,7 +204,6 @@ export async function registerReviewQueueRoutes(
           return { error: 'No receipt screenshot available' };
         }
 
-        // Path traversal protection: must live inside the workspace artifacts dir.
         const normalizedBase = ctx.paths.artifactsDir.replace(/\\/g, '/');
         const normalizedRequested = filePath.replace(/\\/g, '/');
         if (!normalizedRequested.startsWith(normalizedBase + '/')) {

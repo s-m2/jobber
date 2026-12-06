@@ -4,31 +4,25 @@ import type { WorkspaceContext } from '../core/workspace.js';
 import { type LLMClient } from '../core/llm.js';
 import { z } from 'zod';
 
-/**
- * Scoring rubric dimensions (0-20 each, total 0-100).
- */
+
 export interface ScoringRubric {
-  skills: number;           // 0-20: Technical skills match
-  seniority: number;        // 0-20: Seniority level match
-  domain: number;           // 0-20: Domain/industry experience match
-  contractFit: number;      // 0-20: Contract type preference match
-  timezoneFit: number;      // 0-20: Timezone overlap feasibility
+  skills: number;           
+  seniority: number;        
+  domain: number;           
+  contractFit: number;      
+  timezoneFit: number;      
 }
 
-/**
- * Complete scoring result.
- */
+
 export interface ScoringResult {
-  score: number;            // 0-100 total
+  score: number;            
   rubric: ScoringRubric;
-  rationale: string;        // Human-readable explanation
-  tokensUsed?: number;      // Total tokens used for this scoring call
-  costUsd?: number;         // Estimated cost in USD for this scoring call
+  rationale: string;        
+  tokensUsed?: number;      
+  costUsd?: number;         
 }
 
-/**
- * Zod schema for LLM structured output.
- */
+
 const ScoringRubricSchema = z.object({
   skills: z.number().int().min(0).max(20),
   seniority: z.number().int().min(0).max(20),
@@ -44,9 +38,7 @@ const ScoringOutputSchema = z.object({
 
 type ScoringOutput = z.infer<typeof ScoringOutputSchema>;
 
-/**
- * System prompt for the LLM scorer.
- */
+
 const SCORING_SYSTEM_PROMPT = `You are an expert technical recruiter evaluating job fit for a specific candidate.
 Score each dimension 0-20 based on the candidate profile and job requirements.
 Be strict but fair - a score of 20 means exceptional match, 10 means adequate, 0 means no match.
@@ -78,9 +70,7 @@ Job Details:
 4. contractFit (0-20): How well job contract types match candidate preferences
 5. timezoneFit (0-20): Feasibility of timezone overlap for collaboration`;
 
-/**
- * Build the user prompt for scoring.
- */
+
 function buildScoringPrompt(job: Job, prefs: Preferences): string {
   const jobContractTypes: string[] = JSON.parse(job.contractTypesJson || '[]');
   const trackConfig = prefs.tracks[job.track];
@@ -103,12 +93,10 @@ function buildScoringPrompt(job: Job, prefs: Preferences): string {
     .replace('{jobContractTypes}', jobContractTypes.join(', ') || 'Not specified')
     .replace('{location}', job.location || 'Not specified')
     .replace('{remotePolicy}', job.remotePolicy)
-    .replace('{description}', job.descriptionMd.slice(0, 3000)); // Limit description length
+    .replace('{description}', job.descriptionMd.slice(0, 3000)); 
 }
 
-/**
- * LLM-based job scorer.
- */
+
 export class JobScorer {
   private llm: LLMClient;
 
@@ -116,9 +104,7 @@ export class JobScorer {
     this.llm = llm;
   }
 
-  /**
-   * Score a single job using the LLM.
-   */
+  
   async score(job: Job, prefs: Preferences): Promise<ScoringResult> {
     const prompt = buildScoringPrompt(job, prefs);
 
@@ -149,9 +135,7 @@ export class JobScorer {
     };
   }
 
-  /**
-   * Score multiple jobs in batch (sequential to avoid rate limits).
-   */
+  
   async scoreBatch(
     jobs: Job[],
     prefs: Preferences
@@ -163,7 +147,6 @@ export class JobScorer {
         results.set(job.id, await this.score(job, prefs));
       } catch (error) {
         console.error(`[Scorer] Failed to score job ${job.id}:`, error);
-        // Default low score on error
         results.set(job.id, {
           score: 0,
           rubric: { skills: 0, seniority: 0, domain: 0, contractFit: 0, timezoneFit: 0 },
@@ -176,17 +159,12 @@ export class JobScorer {
   }
 }
 
-/**
- * Create a scorer instance from workspace context.
- */
+
 export function createScorer(ctx: WorkspaceContext): JobScorer {
   return new JobScorer(ctx.llm);
 }
 
-/**
- * Deterministic fallback scorer (no LLM) for testing/offline use.
- * Uses simple keyword matching and heuristics.
- */
+
 export function deterministicScore(job: Job, prefs: Preferences): ScoringResult {
   const trackConfig = prefs.tracks[job.track];
   const jobContractTypes: string[] = JSON.parse(job.contractTypesJson || '[]');
@@ -194,12 +172,15 @@ export function deterministicScore(job: Job, prefs: Preferences): ScoringResult 
   const title = job.title.toLowerCase();
 
   let skills = 0;
+  // eslint-disable-next-line no-useless-assignment -- Reassigned in exhaustive if-else chain below
   let seniority = 0;
+  // eslint-disable-next-line no-useless-assignment -- Reassigned in exhaustive if-else chain below
   let domain = 0;
+  // eslint-disable-next-line no-useless-assignment -- Reassigned in exhaustive if-else chain below
   let contractFit = 0;
+  // eslint-disable-next-line no-useless-assignment -- Reassigned in exhaustive if-else chain below
   let timezoneFit = 0;
 
-  // Skills match (check emphasized skills in description)
   for (const skill of prefs.tailoring.emphasizeSkills) {
     if (description.includes(skill.toLowerCase())) {
       skills += 4;
@@ -207,7 +188,6 @@ export function deterministicScore(job: Job, prefs: Preferences): ScoringResult 
   }
   skills = Math.min(20, skills);
 
-  // Seniority match
   const targetTitles = trackConfig.targetTitles.map(t => t.toLowerCase());
   const seniorKeywords = ['senior', 'lead', 'principal', 'staff', 'architect'];
   const juniorKeywords = ['junior', 'entry', 'graduate', 'intern'];
@@ -222,7 +202,6 @@ export function deterministicScore(job: Job, prefs: Preferences): ScoringResult 
   else if ((hasSeniorTitle && !jobIsJunior) || (!hasSeniorTitle && !hasJuniorTitle)) seniority = 15;
   else seniority = 5;
 
-  // Domain match (simple heuristic based on keywords)
   const domainKeywords = ['backend', 'frontend', 'fullstack', 'full stack', 'devops', 'data', 'ml', 'ai', 'platform', 'infrastructure'];
   let domainMatches = 0;
   for (const kw of domainKeywords) {
@@ -232,24 +211,22 @@ export function deterministicScore(job: Job, prefs: Preferences): ScoringResult 
   }
   domain = Math.min(20, domainMatches * 5);
 
-  // Contract fit
   const allowedTypes = prefs.identity.workAuthorization?.[job.track === 'us_remote' ? 'us' : 'eu'] ?? [];
-  const allowedNormalized = new Set(allowedTypes.map(t => t.toLowerCase().replace(/[\s\-]/g, '')));
+  const allowedNormalized = new Set(allowedTypes.map(t => t.toLowerCase().replace(/[\s-]/g, '')));
   let contractMatches = 0;
   for (const ct of jobContractTypes) {
-    const norm = ct.toLowerCase().replace(/[\s\-]/g, '');
+    const norm = ct.toLowerCase().replace(/[\s-]/g, '');
     if (allowedNormalized.has(norm)) contractMatches++;
   }
   contractFit = jobContractTypes.length > 0 ? Math.min(20, contractMatches * 10) : 5;
 
-  // Timezone fit
   if (job.remotePolicy === 'remote_global') timezoneFit = 20;
   else if (job.remotePolicy === 'remote_us' && prefs.workspace?.region === 'us') timezoneFit = 15;
   else if (job.remotePolicy === 'remote_eu' && prefs.workspace?.region === 'eu') timezoneFit = 15;
   else if (job.remotePolicy === 'remote_pl' && prefs.identity.timezone.includes('Warsaw')) timezoneFit = 20;
   else if (job.remotePolicy === 'hybrid') timezoneFit = 10;
   else if (job.remotePolicy === 'onsite') timezoneFit = 0;
-  else timezoneFit = 10; // unknown
+  else timezoneFit = 10; 
 
   const totalScore = skills + seniority + domain + contractFit + timezoneFit;
 

@@ -40,9 +40,7 @@ export interface WorkspaceContext {
   close(): void;
 }
 
-/**
- * Resolve all filesystem paths for a given workspace ID.
- */
+
 export function resolveWorkspacePaths(workspaceId: string, rootDir = DEFAULT_ROOT): WorkspacePaths {
   if (!/^[a-zA-Z0-9_-]+$/.test(workspaceId)) {
     throw new Error(`Invalid workspace ID "${workspaceId}". Use only letters, numbers, hyphens, and underscores.`);
@@ -60,10 +58,7 @@ export function resolveWorkspacePaths(workspaceId: string, rootDir = DEFAULT_ROO
   };
 }
 
-/**
- * Discover all valid workspaces under workspaces/.
- * Excludes example-* workspaces by default unless includeExamples is true.
- */
+
 export function discoverWorkspaces(options?: {
   rootDir?: string;
   includeExamples?: boolean;
@@ -103,9 +98,7 @@ export function discoverWorkspaces(options?: {
   return results.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-/**
- * Create an isolated, non-singleton runtime context for a single workspace.
- */
+
 export function createWorkspaceContext(
   workspaceId: string,
   options?: { rootDir?: string; envPath?: string; dbPathOverride?: string }
@@ -142,9 +135,7 @@ export function createWorkspaceContext(
   };
 }
 
-/**
- * Manages multiple isolated WorkspaceContexts concurrently (for the unified Web UI Dashboard).
- */
+
 export class WorkspaceManager {
   private contexts = new Map<string, WorkspaceContext>();
   private readonly rootDir: string;

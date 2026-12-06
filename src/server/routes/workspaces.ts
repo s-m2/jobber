@@ -50,7 +50,6 @@ export async function registerWorkspaceRoutes(
 ) {
   const manager = opts?.manager ?? new WorkspaceManager({ includeExamples: true });
 
-  // GET /api/workspaces - List workspaces with aggregate funnel stats
   app.get('/api/workspaces', async (request, reply) => {
     try {
       const workspaces = manager.list();
@@ -61,7 +60,6 @@ export async function registerWorkspaceRoutes(
           const ctx = manager.get(ws.id);
           const repos = createRepositories(ctx.db, ctx.sqlite);
 
-          // Get job counts
           const jobsCount = await repos.jobsRepo.count();
           const jobsByTrack = await ctx.db
             .select({ track: jobsTable.track, count: sql<number>`count(*)` })
@@ -69,14 +67,12 @@ export async function registerWorkspaceRoutes(
             .groupBy(jobsTable.track)
             .all();
 
-          // Get application stats
           const apps = await repos.applicationsRepo.findAll({ limit: 10000 });
           const byStatus: Record<string, number> = {};
           for (const app of apps) {
             byStatus[app.status] = (byStatus[app.status] || 0) + 1;
           }
 
-          // Get recent runs
           const recentRuns = await repos.runsRepo.findRecent(5);
 
           results.push({
@@ -117,7 +113,6 @@ export async function registerWorkspaceRoutes(
     }
   });
 
-  // GET /api/workspaces/:ws/jobs - Filter jobs
   app.get('/api/workspaces/:ws/jobs', async (request, reply) => {
     const { ws } = request.params as { ws: string };
     const query = JobsQuerySchema.parse(request.query);
@@ -126,11 +121,9 @@ export async function registerWorkspaceRoutes(
       const ctx = manager.get(ws);
       const repos = createRepositories(ctx.db, ctx.sqlite);
 
-      // Build conditions
       const conditions = [];
 
       if (query.status) {
-        // Need to join with applications table
         const apps = await repos.applicationsRepo.findAll({ status: query.status as any, limit: 10000 });
         const jobIds = apps.map(a => a.jobId);
         if (jobIds.length === 0) {
@@ -140,7 +133,6 @@ export async function registerWorkspaceRoutes(
       }
 
       if (query.minScore !== undefined) {
-        // Need to join with evaluations
         const evals = await ctx.db
           .select({ jobId: evaluations.jobId })
           .from(evaluations)
@@ -166,7 +158,6 @@ export async function registerWorkspaceRoutes(
       const whereQuery = conditions.length > 0 ? baseQuery.where(and(...conditions)) : baseQuery;
       const orderedQuery = whereQuery.orderBy(sql`${jobsTable.discoveredAt} DESC`);
 
-      // Get total count
       const countResult = await ctx.db
         .select({ count: sql<number>`count(*)` })
         .from(jobsTable)
@@ -174,11 +165,9 @@ export async function registerWorkspaceRoutes(
         .get();
       const total = Number(countResult?.count ?? 0);
 
-      // Get paginated results
       const limitedQuery = orderedQuery.limit(query.limit).offset(query.offset);
       const jobs = await limitedQuery.all();
 
-      // Enrich with evaluations and applications
       const enrichedJobs = await Promise.all(jobs.map(async (job) => {
         const evaluation = await repos.evaluationsRepo.findByJobId(job.id);
         const application = await repos.applicationsRepo.findByJobId(job.id);
@@ -209,7 +198,6 @@ export async function registerWorkspaceRoutes(
     }
   });
 
-  // GET /api/workspaces/:ws/jobs/:id - Get job with full details
   app.get('/api/workspaces/:ws/jobs/:id', async (request, reply) => {
     const { ws, id } = request.params as { ws: string; id: string };
 
@@ -258,7 +246,6 @@ export async function registerWorkspaceRoutes(
     }
   });
 
-  // PATCH /api/workspaces/:ws/applications/:id - Manual status transition
   app.patch('/api/workspaces/:ws/applications/:id', async (request, reply) => {
     const { ws, id } = request.params as { ws: string; id: string };
     const body = ApplicationPatchSchema.parse(request.body);
@@ -273,7 +260,6 @@ export async function registerWorkspaceRoutes(
         return { error: 'Application not found' };
       }
 
-      // Validate transition
       const { isValidTransition, getValidNextStatuses } = await import('../../core/db/repositories.js');
       if (!isValidTransition(application.status, body.status as any)) {
         reply.code(400);
@@ -285,18 +271,15 @@ export async function registerWorkspaceRoutes(
         };
       }
 
-      // Transition status
       const { application: updatedApp, event } = await repos.applicationsRepo.transitionStatus(id, body.status as any, {
         source: 'user',
         payload: { notes: body.notes ?? '' },
       });
 
-      // Update notes if provided
       if (body.notes !== undefined) {
         await repos.applicationsRepo.update(id, { notes: body.notes });
       }
 
-      // Fetch updated application
       const finalApp = await repos.applicationsRepo.findById(id);
 
       return {
@@ -317,7 +300,6 @@ export async function registerWorkspaceRoutes(
     }
   });
 
-  // GET /api/workspaces/:ws/artifacts/:jobId/:filename - Serve artifacts safely
   app.get('/api/workspaces/:ws/artifacts/:jobId/:filename', async (request, reply) => {
     const { ws, jobId, filename } = request.params as { ws: string; jobId: string; filename: string };
 
@@ -325,7 +307,6 @@ export async function registerWorkspaceRoutes(
       const ctx = manager.get(ws);
       const repos = createRepositories(ctx.db, ctx.sqlite);
 
-      // Verify job exists in this workspace
       const job = await repos.jobsRepo.findById(jobId);
       if (!job) {
         reply.code(404);
@@ -338,7 +319,6 @@ export async function registerWorkspaceRoutes(
         return { error: 'Invalid artifact filename' };
       }
 
-      // Prevent path traversal
       const resolvedArtifactsDir = ctx.paths.artifactsDir;
       const requestedPath = new URL(`file://${resolvedArtifactsDir}/${jobId}/${filename}`).pathname;
       const normalizedRequestedPath = requestedPath.replace(/\\/g, '/');
@@ -349,14 +329,12 @@ export async function registerWorkspaceRoutes(
         return { error: 'Access denied' };
       }
 
-      // Check if file exists
       const { existsSync } = await import('node:fs');
       if (!existsSync(requestedPath)) {
         reply.code(404);
         return { error: 'Artifact not found' };
       }
 
-      // Serve file via createReadStream with explicit Content-Type
       const contentType = getContentType(filename);
       const stream = createReadStream(requestedPath);
       return reply.type(contentType).send(stream);
@@ -366,7 +344,6 @@ export async function registerWorkspaceRoutes(
     }
   });
 
-  // GET /api/workspaces/:ws/runs - List runs
   app.get('/api/workspaces/:ws/runs', async (request, reply) => {
     const { ws } = request.params as { ws: string };
     const query = request.query as { limit?: string };
@@ -390,7 +367,6 @@ export async function registerWorkspaceRoutes(
     }
   });
 
-  // POST /api/workspaces/:ws/runs - Create new run record
   app.post('/api/workspaces/:ws/runs', async (request, reply) => {
     const { ws } = request.params as { ws: string };
     const body = z.object({
@@ -426,7 +402,6 @@ export async function registerWorkspaceRoutes(
     }
   });
 
-  // GET /api/metrics/public - Anonymized cross-workspace experiment stats
   app.get('/api/metrics/public', async (request, reply) => {
     try {
       const workspaces = discoverWorkspaces({ includeExamples: Boolean(opts?.demo) });

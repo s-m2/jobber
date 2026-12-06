@@ -1,28 +1,11 @@
-// ============================================================================
-// Notifications — Generic Webhook (HTTP / Telegram / Discord)
-// ============================================================================
-//
-// Optional outbound notifications for:
-//   - Daily digest (run summary after a `jobber run`)
-//   - needs_review alerts (applications requiring human attention)
-//
-// Supports three delivery backends:
-//   - HTTP:   POST a JSON payload to a generic webhook URL
-//   - Telegram: POST to the Telegram Bot API sendMessage endpoint
-//   - Discord: POST to a Discord webhook URL
-//
-// Configured via preferences (`notifications.webhook`) or environment
-// variables (`JOBBER_WEBHOOK_URL`, `JOBBER_WEBHOOK_TYPE`). Disabled by
-// default — no notification is sent when no URL is configured.
-// ============================================================================
 
 export interface WebhookConfig {
   enabled: boolean;
   type: 'http' | 'telegram' | 'discord';
   url: string;
-  /** Telegram bot token (required when type === 'telegram'). */
+  
   botToken?: string;
-  /** Telegram chat ID (required when type === 'telegram'). */
+  
   chatId?: string;
 }
 
@@ -43,10 +26,7 @@ export interface WebhookResult {
   error?: string;
 }
 
-/**
- * Resolve webhook config from preferences + environment.
- * Environment variables take precedence over preferences.
- */
+
 export function resolveWebhookConfig(
   preferences: { notifications?: { webhook?: Partial<WebhookConfig> } },
   env: Record<string, string | undefined>
@@ -60,7 +40,6 @@ export function resolveWebhookConfig(
   if (pref?.botToken) cfg.botToken = pref.botToken;
   if (pref?.chatId) cfg.chatId = pref.chatId;
 
-  // Environment overrides
   const url = env.JOBBER_WEBHOOK_URL;
   if (url) cfg.url = url;
   const type = env.JOBBER_WEBHOOK_TYPE;
@@ -74,10 +53,7 @@ export function resolveWebhookConfig(
   return cfg;
 }
 
-/**
- * Build the final delivery URL for the configured webhook type.
- * For Telegram, appends botToken/chatId to the Telegram API endpoint.
- */
+
 export function buildWebhookUrl(cfg: WebhookConfig): string | null {
   if (!cfg.enabled || !cfg.url) return null;
 
@@ -93,9 +69,7 @@ export function buildWebhookUrl(cfg: WebhookConfig): string | null {
   }
 }
 
-/**
- * Build the request body for the configured webhook type.
- */
+
 export function buildWebhookBody(cfg: WebhookConfig, payload: WebhookPayload): unknown {
   switch (cfg.type) {
     case 'telegram':
@@ -117,10 +91,7 @@ export function buildWebhookBody(cfg: WebhookConfig, payload: WebhookPayload): u
   }
 }
 
-/**
- * Send a notification via the configured webhook.
- * Returns a WebhookResult; never throws (errors are captured in the result).
- */
+
 export async function sendWebhook(cfg: WebhookConfig, payload: WebhookPayload): Promise<WebhookResult> {
   const url = buildWebhookUrl(cfg);
   if (!url) {
@@ -153,9 +124,7 @@ export async function sendWebhook(cfg: WebhookConfig, payload: WebhookPayload): 
   }
 }
 
-/**
- * Format a daily-digest notification from run stats.
- */
+
 export function formatDailyDigest(run: {
   mode: string;
   dryRun: boolean;
@@ -180,9 +149,7 @@ export function formatDailyDigest(run: {
   return { text: lines.join('\n') };
 }
 
-/**
- * Format a needs_review alert for a single application.
- */
+
 export function formatNeedsReviewAlert(app: {
   applicationId: string;
   jobId: string;

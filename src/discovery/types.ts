@@ -1,16 +1,10 @@
 import { z } from 'zod';
 import type { Preferences } from '../core/config.js';
 
-/**
- * Track identifier for the two job discovery tracks.
- * - us_remote: Track A - US remote roles for US citizen in Poland (1099/C2C/B2B/EOR/W2-permissive)
- * - pl_eu_english: Track B - English-speaking roles in Poland/EU (B2B via JDG)
- */
+
 export type Track = 'us_remote' | 'pl_eu_english';
 
-/**
- * Contract types supported by the system.
- */
+
 export type ContractType =
   | '1099'
   | 'c2c'
@@ -19,9 +13,7 @@ export type ContractType =
   | 'w2'
   | 'uop';
 
-/**
- * Remote work policy classification.
- */
+
 export type RemotePolicy =
   | 'remote_global'
   | 'remote_us'
@@ -31,9 +23,7 @@ export type RemotePolicy =
   | 'onsite'
   | 'unknown';
 
-/**
- * ATS (Applicant Tracking System) types.
- */
+
 export type AtsType =
   | 'greenhouse'
   | 'lever'
@@ -45,9 +35,7 @@ export type AtsType =
   | 'linkedin_easy'
   | 'generic';
 
-/**
- * Job source names as stored in the database.
- */
+
 export type JobSourceName =
   | 'justjoin'
   | 'nofluffjobs'
@@ -62,60 +50,52 @@ export type JobSourceName =
   | 'linkedin'
   | 'indeed';
 
-/**
- * Interface for a job discovery source.
- * Each source implements discover() to fetch raw job postings.
- */
+
 export interface JobSource {
   readonly name: JobSourceName;
   readonly track: Track | 'both';
   discover(prefs: Preferences): Promise<RawJobPosting[]>;
 }
 
-/**
- * Raw job posting as returned by a discovery source.
- * This is the normalized form before deduplication and persistence.
- */
+
 export interface RawJobPosting {
-  /** Unique identifier from the source (e.g., Greenhouse job ID, JustJoin.it slug) */
+  
   externalId: string;
-  /** Canonical apply URL (the actual application page) */
+  
   applyUrl: string;
-  /** Source URL where the job was discovered (may differ from applyUrl) */
+  
   sourceUrl: string;
-  /** Company name as listed */
+  
   company: string;
-  /** Job title as listed */
+  
   title: string;
-  /** Track this job belongs to */
+  
   track: Track;
-  /** Contract types mentioned/found (normalized to lowercase) */
+  
   contractTypes: ContractType[];
-  /** Location string as listed */
+  
   location: string;
-  /** Remote work policy */
+  
   remotePolicy: RemotePolicy;
-  /** Salary minimum (annual, in specified currency) */
+  
   salaryMin: number | null;
-  /** Salary maximum (annual, in specified currency) */
+  
   salaryMax: number | null,
-  /** Salary currency (e.g., 'USD', 'EUR', 'PLN') */
+  
   salaryCurrency: string | null,
-  /** Full job description in markdown */
+  
   descriptionMd: string;
-  /** ATS type if known */
+  
   atsType: AtsType | null;
-  /** Unix timestamp (ms) when discovered */
+  
   discoveredAt: number;
-  /** Additional source-specific metadata */
+  
   metadata?: Record<string, unknown>;
-  /** Source name that discovered this posting */
+  
   source?: JobSourceName;
 }
 
-/**
- * Zod schema for RawJobPosting validation.
- */
+
 export const RawJobPostingSchema = z.object({
   externalId: z.string().min(1),
   applyUrl: z.string().url(),
@@ -138,9 +118,7 @@ export const RawJobPostingSchema = z.object({
 
 export type ValidatedRawJobPosting = z.infer<typeof RawJobPostingSchema>;
 
-/**
- * Normalizes a contract type string to the standard enum.
- */
+
 export function normalizeContractType(input: string): ContractType | null {
   const normalized = input.toLowerCase().trim().replace(/[\s\-_]/g, '');
   const mapping: Record<string, ContractType> = {
@@ -164,9 +142,7 @@ export function normalizeContractType(input: string): ContractType | null {
   return mapping[normalized] ?? null;
 }
 
-/**
- * Normalizes a remote policy string to the standard enum.
- */
+
 export function normalizeRemotePolicy(input: string): RemotePolicy {
   const normalized = input.toLowerCase().trim().replace(/[\s\-_]/g, '');
   if (normalized.includes('global') || normalized.includes('worldwide') || normalized.includes('anywhere')) {
@@ -190,9 +166,7 @@ export function normalizeRemotePolicy(input: string): RemotePolicy {
   return 'unknown';
 }
 
-/**
- * Determines the ATS type from a URL.
- */
+
 export function detectAtsType(url: string): AtsType | null {
   const lower = url.toLowerCase();
   if (lower.includes('greenhouse.io') || lower.includes('boards.greenhouse.io')) return 'greenhouse';

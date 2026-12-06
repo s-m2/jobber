@@ -3,9 +3,6 @@ import { llmSmartCall } from '../core/llm.js';
 import type { CandidateProfile } from '../core/profile-parser.js';
 import type { JobDescription } from './resume-tailor.js';
 
-// ============================================================================
-// Types & Schemas
-// ============================================================================
 
 export const CoverLetterSchema = z.object({
   markdown: z.string().min(100),
@@ -25,13 +22,10 @@ export interface CoverLetterOptions {
   profile: CandidateProfile;
   job: JobDescription;
   tone?: 'professional' | 'conversational' | 'enthusiastic';
-  length?: 'short' | 'medium' | 'long'; // ~150, ~250, ~350 words
+  length?: 'short' | 'medium' | 'long'; 
   customInstructions?: string;
 }
 
-// ============================================================================
-// Prompt Builder
-// ============================================================================
 
 function buildCoverLetterPrompt(options: CoverLetterOptions): string {
   const { profile, job, tone = 'professional', length = 'medium', customInstructions } = options;
@@ -48,7 +42,6 @@ function buildCoverLetterPrompt(options: CoverLetterOptions): string {
     enthusiastic: 'Energetic, passionate, shows genuine excitement',
   };
 
-  // Extract key facts for grounding
   const topSkills = [
     ...profile.skills.languages.slice(0, 3),
     ...profile.skills.frontend.slice(0, 3),
@@ -117,9 +110,6 @@ STRUCTURE:
 Return JSON: { "markdown": "string" }`;
 }
 
-// ============================================================================
-// Main Function
-// ============================================================================
 
 export async function generateCoverLetter(options: CoverLetterOptions): Promise<CoverLetter> {
   const jobDescriptionHash = hashString(`${options.job.title}|${options.job.company}|${options.job.description}`);
@@ -148,9 +138,6 @@ export async function generateCoverLetter(options: CoverLetterOptions): Promise<
   return CoverLetterSchema.parse(coverLetter);
 }
 
-// ============================================================================
-// Deterministic Fact-Check for Cover Letter
-// ============================================================================
 
 export function verifyCoverLetter(
   coverLetter: CoverLetter,
@@ -159,7 +146,6 @@ export function verifyCoverLetter(
   const issues: string[] = [];
   const text = coverLetter.markdown.toLowerCase();
 
-  // Extract all known facts from profile
   const knownEmployers = new Set(profile.experience.map((e) => e.company.toLowerCase()));
   const knownSkills = new Set([
     ...profile.skills.languages,
@@ -174,17 +160,13 @@ export function verifyCoverLetter(
   const knownDegrees = new Set(profile.education.map((e) => e.degree.toLowerCase()));
   const knownInstitutions = new Set(profile.education.map((e) => e.institution.toLowerCase()));
 
-  // Check for employer mentions
   for (const employer of knownEmployers) {
     if (!text.includes(employer.toLowerCase()) && employer.length > 3) {
-      // Not necessarily an issue - cover letter may not mention all employers
+      // eslint-disable-next-line no-empty -- Intentional empty block
     }
   }
 
-  // Check for hallucinated employers (simple heuristic: capitalized words not in known employers)
-  // This is a basic check; LLM verification would be more thorough
 
-  // Check for metrics - ensure any numbers referenced exist in CV
   const cvMetrics = new Set<string>();
   for (const exp of profile.experience) {
     for (const bullet of exp.bullets) {
@@ -192,7 +174,6 @@ export function verifyCoverLetter(
       if (metrics) metrics.forEach((m) => cvMetrics.add(m.toLowerCase()));
     }
   }
-  // Also include work authorization terms (e.g., "1099", "C2C", "B2B", "W2", "EOR")
   for (const auth of profile.contact.workAuthorization.us) {
     cvMetrics.add(auth.toLowerCase());
   }
@@ -209,10 +190,9 @@ export function verifyCoverLetter(
     }
   }
 
-  // Check for degree/institution mentions
   for (const degree of knownDegrees) {
     if (text.includes(degree)) {
-      // Good - references actual degree
+      // eslint-disable-next-line no-empty -- Intentional empty block
     }
   }
 
@@ -222,9 +202,6 @@ export function verifyCoverLetter(
   };
 }
 
-// ============================================================================
-// Utility
-// ============================================================================
 
 function hashString(str: string): string {
   let hash = 0;

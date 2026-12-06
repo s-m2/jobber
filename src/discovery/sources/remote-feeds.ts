@@ -1,14 +1,8 @@
 import type { Preferences } from '../../core/config.js';
 import type { JobSource, RawJobPosting, Track, ContractType, RemotePolicy, AtsType } from '../types.js';
 
-/**
- * Remote feeds source - aggregates jobs from Remotive, We Work Remotely, and Himalayas.
- * These sources provide RSS/JSON feeds or APIs for remote job listings.
- */
 
-// ============================================================================
-// Types for each feed
-// ============================================================================
+
 
 interface RemotiveJob {
   id: string;
@@ -67,9 +61,6 @@ interface HimalayasFeedResponse {
   jobs: HimalayasJob[];
 }
 
-// ============================================================================
-// Feed URLs
-// ============================================================================
 
 const FEED_URLS = {
   remotive: 'https://remotive.io/api/remote-jobs',
@@ -77,9 +68,6 @@ const FEED_URLS = {
   himalayas: 'https://himalayas.app/jobs/api?search=&remote=true&job_type=full-time&category=software-development',
 } as const;
 
-// ============================================================================
-// Keywords for filtering
-// ============================================================================
 
 const REMOTE_CONTRACT_KEYWORDS = [
   'remote',
@@ -128,9 +116,6 @@ const ENGINEERING_KEYWORDS = [
   'cloud',
 ];
 
-// ============================================================================
-// Utility functions
-// ============================================================================
 
 function extractContractTypes(text: string): ContractType[] {
   const lower = text.toLowerCase();
@@ -179,7 +164,6 @@ function determineRemotePolicy(text: string, location: string): RemotePolicy {
     return 'onsite';
   }
 
-  // Default for these remote job boards
   return 'remote_global';
 }
 
@@ -227,13 +211,10 @@ async function fetchJson<T>(url: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-// ============================================================================
-// Remotive Source
-// ============================================================================
 
 export class RemotiveSource implements JobSource {
-  readonly name: 'remotive' = 'remotive';
-  readonly track: 'us_remote' = 'us_remote';
+  readonly name = 'remotive' as const;
+  readonly track = 'us_remote' as const;
 
   async discover(prefs: Preferences): Promise<RawJobPosting[]> {
     const trackConfig = prefs.tracks[this.track];
@@ -248,12 +229,10 @@ export class RemotiveSource implements JobSource {
         const description = job.description;
         const combinedText = `${title} ${description} ${job.tags.join(' ')}`;
 
-        // Filter by target titles or engineering keywords
         if (!matchesTargetTitles(title, targetTitles) && !hasEngineeringKeywords(combinedText)) {
           continue;
         }
 
-        // Filter by remote/contract keywords
         if (!hasRemoteContractKeywords(combinedText) && !job.candidate_required_location.toLowerCase().includes('anywhere')) {
           continue;
         }
@@ -297,13 +276,10 @@ export class RemotiveSource implements JobSource {
   }
 }
 
-// ============================================================================
-// We Work Remotely Source
-// ============================================================================
 
 export class WeWorkRemotelySource implements JobSource {
-  readonly name: 'wwr' = 'wwr';
-  readonly track: 'us_remote' = 'us_remote';
+  readonly name = 'wwr' as const;
+  readonly track = 'us_remote' as const;
 
   async discover(prefs: Preferences): Promise<RawJobPosting[]> {
     const trackConfig = prefs.tracks[this.track];
@@ -318,12 +294,10 @@ export class WeWorkRemotelySource implements JobSource {
         const description = job.description;
         const combinedText = `${title} ${description} ${job.category}`;
 
-        // Filter by target titles or engineering keywords
         if (!matchesTargetTitles(title, targetTitles) && !hasEngineeringKeywords(combinedText)) {
           continue;
         }
 
-        // Filter by remote/contract keywords
         if (!hasRemoteContractKeywords(combinedText) && !job.location.toLowerCase().includes('anywhere')) {
           continue;
         }
@@ -366,13 +340,10 @@ export class WeWorkRemotelySource implements JobSource {
   }
 }
 
-// ============================================================================
-// Himalayas Source
-// ============================================================================
 
 export class HimalayasSource implements JobSource {
-  readonly name: 'himalayas' = 'himalayas';
-  readonly track: 'us_remote' = 'us_remote';
+  readonly name = 'himalayas' as const;
+  readonly track = 'us_remote' as const;
 
   async discover(prefs: Preferences): Promise<RawJobPosting[]> {
     const trackConfig = prefs.tracks[this.track];
@@ -387,12 +358,10 @@ export class HimalayasSource implements JobSource {
         const description = job.description;
         const combinedText = `${title} ${description} ${job.tags.join(' ')}`;
 
-        // Filter by target titles or engineering keywords
         if (!matchesTargetTitles(title, targetTitles) && !hasEngineeringKeywords(combinedText)) {
           continue;
         }
 
-        // Filter by remote/contract keywords
         if (!hasRemoteContractKeywords(combinedText) && !job.location.toLowerCase().includes('anywhere')) {
           continue;
         }
@@ -436,9 +405,6 @@ export class HimalayasSource implements JobSource {
   }
 }
 
-// ============================================================================
-// Factory function
-// ============================================================================
 
 export function createRemoteFeedSources(): JobSource[] {
   return [

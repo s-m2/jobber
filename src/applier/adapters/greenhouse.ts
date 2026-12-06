@@ -1,12 +1,7 @@
-// ============================================================================
-// Applier Adapters — Greenhouse
-// ============================================================================
 
 import { BaseAtsAdapter } from './base.js';
 
-/**
- * Greenhouse ATS adapter (boards.greenhouse.io).
- */
+
 export class GreenhouseAdapter extends BaseAtsAdapter {
   readonly atsType = 'greenhouse';
 

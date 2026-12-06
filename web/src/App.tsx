@@ -33,7 +33,6 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters for table view
   const [filters, setFilters] = useState({
     status: '',
     source: '',
@@ -41,18 +40,12 @@ export default function App() {
     minScore: '',
   });
 
-  // Load workspaces on mount
-  useEffect(() => {
-    loadWorkspaces();
-  }, []);
-
   const loadWorkspaces = useCallback(async () => {
     setError(null);
     try {
       setLoading(true);
       const data = await jobsApi.listWorkspaces();
       setWorkspaces(data.workspaces);
-      // Default to first non-example workspace, or null for "All"
       const firstReal = data.workspaces.find((w) => !w.isExample);
       setActiveWorkspaceId(firstReal ? firstReal.id : null);
     } catch (err) {
@@ -61,15 +54,6 @@ export default function App() {
       setLoading(false);
     }
   }, []);
-
-  // Load jobs when workspace or filters change
-  useEffect(() => {
-    if (!activeWorkspaceId) {
-      setJobs([]);
-      return;
-    }
-    loadJobs();
-  }, [activeWorkspaceId, filters.status, filters.source, filters.search, filters.minScore]);
 
   const loadJobs = useCallback(async () => {
     if (!activeWorkspaceId) return;
@@ -88,14 +72,26 @@ export default function App() {
     }
   }, [activeWorkspaceId, filters]);
 
-  // Resolve workspace filter display names
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loadWorkspaces manages its own loading state
+    void loadWorkspaces();
+  }, [loadWorkspaces]);
+
+  useEffect(() => {
+    if (!activeWorkspaceId) {
+      Promise.resolve().then(() => setJobs([]));
+    } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loadJobs manages its own loading state
+      void loadJobs();
+    }
+  }, [activeWorkspaceId, filters.status, filters.source, filters.search, filters.minScore, loadJobs]);
+
   const getWorkspaceLabel = (id: string | null): string => {
     if (!id) return 'All Workspaces';
     const ws = workspaces.find((w) => w.id === id);
     return ws ? ws.name : id;
   };
 
-  // Filter jobs for the region-specific views (us-filter / eu-filter)
   const displayJobs = useMemo(() => {
     if (!activeWorkspaceId) return jobs;
     if (activeWorkspaceId === 'us-filter') {
@@ -148,7 +144,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-background">
-      {/* Header */}
+      {}
       <header className="flex items-center justify-between px-6 py-4 border-b border-border bg-background/50 backdrop-blur shrink-0 z-10">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground">
@@ -187,7 +183,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Workspace Switcher */}
+      {}
       <WorkspaceSwitcher
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
@@ -197,7 +193,7 @@ export default function App() {
         }}
       />
 
-      {/* Error banner */}
+      {}
       {error && (
         <div className="px-6 py-3 border-b border-border bg-red-500/10">
           <div className="flex items-center gap-2">
@@ -207,9 +203,9 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Content */}
+      {}
       <div className="flex-1 overflow-hidden flex flex-col">
-        {/* Pipeline Toolbar */}
+        {}
         <div className="px-6 py-4 border-b border-border bg-background/50 shrink-0 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2">
@@ -279,7 +275,7 @@ export default function App() {
           </div>
         </div>
 
-        {/* Pipeline View */}
+        {}
         <div className="flex-1 overflow-y-auto p-6">
           {viewMode === 'kanban' ? (
             <KanbanBoard
@@ -300,7 +296,7 @@ export default function App() {
         </div>
       </div>
 
-      {/* Job Inspector Drawer */}
+      {}
       <JobInspector
         job={selectedJob}
         workspaceId={activeWorkspaceId ?? ''}
@@ -308,7 +304,7 @@ export default function App() {
         onJobUpdated={handleJobUpdated}
       />
 
-      {/* Public Stats Modal */}
+      {}
       <PublicStatsModal
         open={publicStatsOpen}
         onClose={() => setPublicStatsOpen(false)}

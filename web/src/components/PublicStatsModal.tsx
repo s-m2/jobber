@@ -38,7 +38,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
 
   return (
     <>
-      {/* Backdrop */}
+      {}
       <div
         className="fixed inset-0 bg-slate-900/90 backdrop-blur-sm z-50 flex items-center justify-center"
         onClick={onClose}
@@ -46,12 +46,12 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
         <div className="absolute inset-0" onClick={(e) => e.stopPropagation()} />
       </div>
 
-      {/* Modal */}
+      {}
       <div
         className="fixed left-[50%] top-[50%] z-50 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl bg-background border border-border rounded-xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
+        {}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-background/50 shrink-0">
           <div className="flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-primary" />
@@ -65,7 +65,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
           </button>
         </div>
 
-        {/* Loading / Error */}
+        {}
         {loading && !metrics && (
           <div className="flex flex-col items-center justify-center py-10">
             <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full mb-3" />
@@ -92,7 +92,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
               Anonymized cross-workspace funnel metrics · US vs EU
             </div>
 
-            {/* Funnel overview */}
+            {}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <StatCard
                 label="Jobs Discovered"
@@ -120,7 +120,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
               />
             </div>
 
-            {/* By Track (US vs EU) */}
+            {}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="rounded-xl border border-border bg-secondary/30 p-5">
                 <h3 className="font-semibold text-sm mb-4">Track Breakdown</h3>
@@ -173,7 +173,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
               </div>
             </div>
 
-            {/* Totals */}
+            {}
             <div className="rounded-xl border border-border bg-secondary/30 p-5">
               <h3 className="font-semibold text-sm mb-4">Usage Totals</h3>
               <div className="space-y-3 text-xs">
@@ -192,7 +192,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
               </div>
             </div>
 
-            {/* Share / Export */}
+            {}
             <div className="rounded-xl border border-border bg-secondary/30 p-5">
               <h3 className="font-semibold text-sm mb-4">Share on X / LinkedIn</h3>
               <p className="text-xs text-muted-foreground mb-4">
@@ -251,7 +251,6 @@ function shareStats() {
   if (typeof navigator !== 'undefined' && (navigator as any).share) {
     (navigator as any).share({ title: 'Jobber Experiment Stats', text });
   } else {
-    // Fallback: construct a tweet intent URL
     const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   }

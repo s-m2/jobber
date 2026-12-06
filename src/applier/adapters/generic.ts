@@ -1,47 +1,28 @@
-// ============================================================================
-// Applier Adapters — Generic LLM-Guided Fallback Adapter
-// ============================================================================
-//
-// Generic adapter for arbitrary company career portals that are not covered by
-// dedicated adapters (Greenhouse, Lever, Ashby, ...). It uses the camofox
-// browser to open the application page, reads the ARIA snapshot, maps form
-// fields to answers via the form engine, and uses the LLM to resolve remaining
-// fields and detect blockers.
-//
-// Safety rules:
-//   - Dry-run: fills the form, captures a screenshot, stops before Submit.
-//   - Escalates to `needs_review` on CAPTCHA, login wall, multi-step account
-//     creation, low LLM confidence, or unresolved required fields.
-//   - Never submits when `dryRun` is true.
-// ============================================================================
 
-import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
 import type { ApplyContext, ApplyResult, PendingQuestion } from '../types.js';
-import { AtsAdapter } from './types.js';
+import type { AtsAdapter } from './types.js';
 import { runFormEngine } from '../form-engine.js';
 import { scanSnapshotForBlockers } from '../safety.js';
 import { createCamofoxClient } from '../camofox-client.js';
 import { llmSmartCall } from '../../core/llm.js';
 
-// ---------------------------------------------------------------------------
-// LLM schema for form analysis
-// ---------------------------------------------------------------------------
 
 const GenericFormAnalysisSchema = z.object({
-  /** True when the page appears to be a multi-step account creation flow. */
+  
   isMultiStepAccountCreation: z.boolean().default(false),
-  /** True when a CAPTCHA / human-verification challenge is detected. */
+  
   isCaptcha: z.boolean().default(false),
-  /** True when a login wall is detected. */
+  
   isLoginWall: z.boolean().default(false),
-  /** Confidence score (0-100) that the form can be filled safely and correctly. */
+  
   confidence: z.number().min(0).max(100),
-  /** Human-readable reason for the assessment. */
+  
   reason: z.string(),
-  /** Proposed answers for fields the form engine could not resolve. */
+  
   fieldAnswers: z
     .array(
       z.object({
@@ -50,15 +31,12 @@ const GenericFormAnalysisSchema = z.object({
       })
     )
     .default([]),
-  /** ARIA ref of the Submit / Apply button, if identifiable. */
+  
   submitButtonRef: z.string().optional(),
 });
 
 type GenericFormAnalysis = z.infer<typeof GenericFormAnalysisSchema>;
 
-// ---------------------------------------------------------------------------
-// Known dedicated ATS domains — the generic adapter does NOT handle these.
-// ---------------------------------------------------------------------------
 
 const KNOWN_ATS_DOMAINS = [
   'boards.greenhouse.io',
@@ -83,9 +61,6 @@ function isKnownAtsUrl(url: string): boolean {
   return KNOWN_ATS_DOMAINS.some((d) => lower.includes(d));
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function makeSessionIds(ctx: ApplyContext): { userId: string; sessionKey: string } {
   return {
@@ -94,7 +69,7 @@ function makeSessionIds(ctx: ApplyContext): { userId: string; sessionKey: string
   };
 }
 
-/** Save a screenshot buffer to the workspace artifacts directory. */
+
 function saveScreenshot(
   buffer: Uint8Array,
   ctx: ApplyContext,
@@ -107,7 +82,7 @@ function saveScreenshot(
   return filePath;
 }
 
-/** Build a compact text description of the ARIA snapshot for the LLM. */
+
 function snapshotToText(snapshot: { elements: Array<{ ref: string; role: string; name: string; value?: string; type?: string; required?: boolean; options?: string[] }> }): string {
   const lines = snapshot.elements.map((e) => {
     const req = e.required ? ' (required)' : '';
@@ -119,7 +94,7 @@ function snapshotToText(snapshot: { elements: Array<{ ref: string; role: string;
   return lines.join('\n');
 }
 
-/** Build profile context text for the LLM. */
+
 function profileToText(profile: { contact: { fullName?: string | null; email?: string | null; phone?: string | null; location?: string | null; citizenship?: string[]; workAuthorization?: { us?: string[]; eu?: string[] } } }): string {
   const c = profile.contact;
   const lines: string[] = [];
@@ -135,15 +110,12 @@ function profileToText(profile: { contact: { fullName?: string | null; email?: s
   return lines.length ? lines.join('\n') : '  (none)';
 }
 
-// ---------------------------------------------------------------------------
-// Generic adapter
-// ---------------------------------------------------------------------------
 
 export class GenericAdapter implements AtsAdapter {
   readonly atsType = 'generic';
   private readonly client = createCamofoxClient();
 
-  /** Returns true for URLs not covered by dedicated adapters. */
+  
   canHandle(url: string): boolean {
     return !isKnownAtsUrl(url);
   }
@@ -154,10 +126,8 @@ export class GenericAdapter implements AtsAdapter {
     return this.client.withTab(
       { userId, sessionKey, url: ctx.applyUrl },
       async (tabId) => {
-        // --- 1. Wait for page to load ---
         await this.client.wait({ tabId, userId, timeout: 15000 });
 
-        // --- 2. Get ARIA snapshot ---
         let snapshot;
         try {
           snapshot = await this.client.snapshot({ tabId, userId });
@@ -168,7 +138,6 @@ export class GenericAdapter implements AtsAdapter {
           };
         }
 
-        // --- 3. Scan for blockers (CAPTCHA / login wall) ---
         const blocker = scanSnapshotForBlockers(snapshot.elements);
         if (blocker.isCaptcha || blocker.isLoginWall) {
           const screenshot = await this.client.screenshot({
@@ -184,21 +153,17 @@ export class GenericAdapter implements AtsAdapter {
           };
         }
 
-        // --- 4. Run form engine to map fields to answers ---
         const formResult = runFormEngine(
           snapshot,
           ctx.profile.contact,
           ctx.preferences.qaMemory,
-          [] // DB-backed qaMemory not available at adapter level
+          [] 
         );
 
-        // --- 5. Use LLM to analyze unresolved fields and detect blockers ---
         let analysis: GenericFormAnalysis;
         try {
           analysis = await this.analyzeForm(snapshot, formResult, ctx.profile, ctx.preferences);
         } catch (error) {
-          // LLM failure is not fatal — proceed with form engine results only,
-          // but treat low confidence as needs_review.
           analysis = {
             isMultiStepAccountCreation: false,
             isCaptcha: false,
@@ -209,7 +174,6 @@ export class GenericAdapter implements AtsAdapter {
           };
         }
 
-        // --- 6. Escalate on detected blockers ---
         if (analysis.isMultiStepAccountCreation) {
           const screenshot = await this.client.screenshot({ tabId, userId, fullPage: true });
           const screenshotPath = saveScreenshot(screenshot, ctx, 'multi-step');
@@ -232,7 +196,6 @@ export class GenericAdapter implements AtsAdapter {
           };
         }
 
-        // --- 7. Escalate on low confidence ---
         const LOW_CONFIDENCE_THRESHOLD = 50;
         if (analysis.confidence < LOW_CONFIDENCE_THRESHOLD) {
           const screenshot = await this.client.screenshot({ tabId, userId, fullPage: true });
@@ -245,7 +208,6 @@ export class GenericAdapter implements AtsAdapter {
           };
         }
 
-        // --- 8. Escalate on unresolved required fields ---
         if (!formResult.fullyResolved) {
           const screenshot = await this.client.screenshot({ tabId, userId, fullPage: true });
           const screenshotPath = saveScreenshot(screenshot, ctx, 'unresolved');
@@ -257,7 +219,6 @@ export class GenericAdapter implements AtsAdapter {
           };
         }
 
-        // --- 9. Merge LLM-provided answers into form mappings ---
         const llmAnswers = new Map(analysis.fieldAnswers.map((a) => [a.fieldRef, a.answer]));
         const finalMappings = formResult.mappings.map((m) => {
           const llmAnswer = llmAnswers.get(m.fieldRef);
@@ -267,7 +228,6 @@ export class GenericAdapter implements AtsAdapter {
           return m;
         });
 
-        // --- 10. Fill the form ---
         const submittedAnswers: Record<string, string> = {};
         for (const mapping of finalMappings) {
           if (!mapping.resolved || !mapping.answer) continue;
@@ -287,9 +247,7 @@ export class GenericAdapter implements AtsAdapter {
               case 'combobox':
               case 'listbox':
                 await this.client.click({ tabId, userId, ref: mapping.fieldRef });
-                // Option selection handled generically below if options exist
                 if (element.options && element.options.includes(mapping.answer)) {
-                  // Try typing the answer to filter/select
                   await this.client.type({ tabId, userId, ref: mapping.fieldRef, text: mapping.answer });
                 }
                 break;
@@ -305,23 +263,20 @@ export class GenericAdapter implements AtsAdapter {
                 break;
               case 'button':
               case 'link':
-                // Skip buttons/links during form filling
                 break;
               default:
                 await this.client.type({ tabId, userId, ref: mapping.fieldRef, text: mapping.answer });
             }
-          } catch {
-            // Individual field fill failures are non-fatal; continue with others.
+          } catch (_err) {
+            void _err;
           }
 
           submittedAnswers[mapping.fieldRef] = mapping.answer;
         }
 
-        // --- 11. Capture pre-submit screenshot ---
         const preScreenshot = await this.client.screenshot({ tabId, userId, fullPage: true });
         const preScreenshotPath = saveScreenshot(preScreenshot, ctx, 'pre-submit');
 
-        // --- 12. Dry-run: stop before Submit ---
         if (ctx.dryRun) {
           return {
             outcome: 'dry_run_ok',
@@ -330,7 +285,6 @@ export class GenericAdapter implements AtsAdapter {
           };
         }
 
-        // --- 13. Find and click the submit button ---
         const submitRef = analysis.submitButtonRef;
         if (!submitRef) {
           const submitElement = snapshot.elements.find(
@@ -350,7 +304,6 @@ export class GenericAdapter implements AtsAdapter {
           await this.client.wait({ tabId, userId, timeout: 5000 });
         }
 
-        // --- 14. Capture receipt screenshot ---
         const receiptScreenshot = await this.client.screenshot({ tabId, userId, fullPage: true });
         const receiptPath = saveScreenshot(receiptScreenshot, ctx, 'receipt');
 
@@ -363,9 +316,6 @@ export class GenericAdapter implements AtsAdapter {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // LLM form analysis
-  // ---------------------------------------------------------------------------
 
   private async analyzeForm(
     snapshot: { elements: Array<{ ref: string; role: string; name: string; value?: string; type?: string; required?: boolean; options?: string[] }> },
@@ -418,7 +368,6 @@ Return JSON with: isMultiStepAccountCreation, isCaptcha, isLoginWall, confidence
       userPrompt: 'Analyze this application form and return your assessment as JSON.',
     });
 
-    // Zod `.default()` guarantees these fields at runtime; cast to satisfy TS.
     return response.data as GenericFormAnalysis;
   }
 }

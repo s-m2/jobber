@@ -1,17 +1,3 @@
-// ============================================================================
-// Discovery Sources — Camofox Boards (LinkedIn & Indeed)
-// ============================================================================
-//
-// Discovers jobs on LinkedIn and Indeed by searching via SearXNG, opening each
-// job listing page in camofox-browser, and extracting the external company ATS
-// URL from the Apply button/link. Prefers direct ATS apply URLs (Greenhouse,
-// Lever, Ashby, company career portals) over LinkedIn Easy Apply / Indeed Apply
-// to protect accounts from automated third-party applications.
-//
-// Every discovered posting carries the external ATS URL as its `applyUrl`, so
-// downstream adapters (generic or dedicated) can apply directly on the company's
-// own ATS.
-// ============================================================================
 
 import type { Preferences } from '../../core/config.js';
 import type { JobSource, RawJobPosting, Track, ContractType, RemotePolicy, AtsType, JobSourceName } from '../types.js';
@@ -23,9 +9,6 @@ const CAMOFOX_BASE_URL = process.env.CAMOFOX_URL ?? 'http://localhost:9377';
 const USER_ID = 'agent-jobber-camofox-boards';
 const SESSION_KEY = 'linkedin-indeed-discovery';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 interface SearxngResult {
   url: string;
@@ -51,9 +34,6 @@ interface CamofoxExtractResponse<T> {
   data: T;
 }
 
-// ---------------------------------------------------------------------------
-// SearXNG search helper
-// ---------------------------------------------------------------------------
 
 async function searchSearxng(query: string): Promise<SearxngResult[]> {
   const url = new URL(`${SEARXNG_BASE_URL}/search`);
@@ -72,9 +52,6 @@ async function searchSearxng(query: string): Promise<SearxngResult[]> {
   return data.results ?? [];
 }
 
-// ---------------------------------------------------------------------------
-// Camofox-browser helpers (thin wrappers over the REST API)
-// ---------------------------------------------------------------------------
 
 async function createCamofoxTab(url: string): Promise<string> {
   const response = await fetch(`${CAMOFOX_BASE_URL}/tabs`, {
@@ -110,8 +87,8 @@ async function waitForTabReady(tabId: string, timeout = 30000): Promise<void> {
           return;
         }
       }
-    } catch {
-      // Ignore, keep waiting
+    } catch (_err) {
+      void _err;
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -134,9 +111,6 @@ async function extractPageData<T>(tabId: string, schema: object): Promise<T> {
   return result.data;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 const REMOTE_CONTRACT_KEYWORDS = [
   'remote', 'distributed', 'anywhere', 'worldwide', 'global',
@@ -180,9 +154,6 @@ function normalizeContractTypes(text: string): ContractType[] {
   return Array.from(types);
 }
 
-// ---------------------------------------------------------------------------
-// CamofoxBoardsSource
-// ---------------------------------------------------------------------------
 
 export class CamofoxBoardsSource implements JobSource {
   readonly name: JobSourceName = 'linkedin';
@@ -208,7 +179,6 @@ export class CamofoxBoardsSource implements JobSource {
 
     const allPostings: RawJobPosting[] = [];
 
-    // Search both LinkedIn and Indeed via SearXNG
     for (const title of targetTitles.slice(0, 6)) {
       const keywordPart = REMOTE_CONTRACT_KEYWORDS.slice(0, 6).join(' OR ');
       const queries = [
@@ -229,7 +199,6 @@ export class CamofoxBoardsSource implements JobSource {
       }
     }
 
-    // Deduplicate by applyUrl
     const seen = new Set<string>();
     return allPostings.filter((p) => {
       if (seen.has(p.applyUrl)) return false;
@@ -238,11 +207,7 @@ export class CamofoxBoardsSource implements JobSource {
     });
   }
 
-  /**
-   * Process a single LinkedIn/Indeed job listing URL: open it in camofox,
-   * find the Apply button, extract the external ATS URL, and build a posting.
-   * Returns null if the listing is Easy Apply / Indeed Apply or unusable.
-   */
+  
   private async processListing(
     listingUrl: string,
     listingTitle: string,
@@ -258,7 +223,6 @@ export class CamofoxBoardsSource implements JobSource {
     try {
       await waitForTabReady(tabId);
 
-      // Extract the Apply button/link URL from the page
       const schema = {
         type: 'object',
         properties: {
@@ -279,23 +243,18 @@ export class CamofoxBoardsSource implements JobSource {
 
       const applyButtonText = (result.applyButtonText ?? '').toLowerCase();
 
-      // Skip Easy Apply / Indeed Apply to protect accounts
       if (isEasyApplyUrl(result.applyUrl) || isEasyApplyUrl(applyButtonText)) {
         return null;
       }
 
-      // Company name from extraction or fall back to URL/title
       const company = result.company || this.extractCompanyFromUrl(listingUrl) || 'Unknown Company';
 
       const location = result.location || '';
 
-      // Determine contract types from snippet + extracted text
       const contractTypes = normalizeContractTypes(`${listingSnippet} ${result.applyButtonText}`);
 
-      // Determine remote policy
       const remotePolicy = normalizeRemotePolicy(`${listingSnippet} ${location}`);
 
-      // Detect ATS type from the external apply URL
       const atsType = detectAtsType(result.applyUrl) ?? null;
 
       const externalId = this.generateExternalId(result.applyUrl, atsType);
@@ -328,7 +287,6 @@ export class CamofoxBoardsSource implements JobSource {
       return null;
     } finally {
       await closeCamofoxTab(tabId).catch(() => {
-        // Swallow cleanup errors
       });
     }
   }
@@ -344,8 +302,8 @@ export class CamofoxBoardsSource implements JobSource {
         const match = parsed.pathname.match(/\/cmp\/([^/?#]+)/);
         if (match?.[1]) return match[1].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
       }
-    } catch {
-      // Ignore
+    } catch (_err) {
+      void _err;
     }
     return undefined;
   }

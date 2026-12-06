@@ -6,26 +6,18 @@ import yaml from 'js-yaml';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 
-// ============================================================================
-// Environment Schema
-// ============================================================================
 
 const EnvSchema = z.object({
-  // LLM Provider
   OPENROUTER_API_KEY: z.string().min(1, 'OPENROUTER_API_KEY is required'),
   OPENAI_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
   FAST_MODEL: z.string().default('openrouter/auto'),
   SMART_MODEL: z.string().default('openrouter/auto'),
 
-  // Database
   DATABASE_PATH: z.string().default('data/jobber.db'),
 
-  // Browser / Search
   CAMOFOX_URL: z.string().url().default('http://localhost:9377'),
   SEARXNG_URL: z.string().url().default('http://localhost:8080'),
 
-  // Email (Mail-in-a-Box IMAP)
-  // Default mailbox (single workspace) and per-workspace overrides (e.g. IMAP_US_* / IMAP_EU_*).
   IMAP_HOST: z.string().optional(),
   IMAP_PORT: z.coerce.number().default(993),
   IMAP_USER: z.string().optional(),
@@ -39,16 +31,12 @@ const EnvSchema = z.object({
   IMAP_EU_USER: z.string().optional(),
   IMAP_EU_PASSWORD: z.string().optional(),
 
-  // Server
   SERVER_PORT: z.coerce.number().default(3456),
   SERVER_HOST: z.string().default('0.0.0.0'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
 
-// ============================================================================
-// Preferences Schema (profile/preferences.yaml)
-// ============================================================================
 
 const IdentitySchema = z.object({
   fullName: z.string().min(1),
@@ -151,9 +139,6 @@ const PreferencesSchema = z.object({
 
 export type Preferences = z.infer<typeof PreferencesSchema>;
 
-// ============================================================================
-// Config Loader
-// ============================================================================
 
 let cachedEnv: Env | null = null;
 let cachedPreferences: Preferences | null = null;
@@ -167,11 +152,10 @@ function loadEnv(envPath?: string): Env {
   let envContent = '';
   try {
     envContent = readFileSync(path, 'utf-8');
-  } catch {
-    // .env file is optional
+  } catch (_err) {
+    void _err;
   }
 
-  // Parse .env content
   const envVars: Record<string, string> = {};
   for (const line of envContent.split('\n')) {
     const trimmed = line.trim();
@@ -183,7 +167,6 @@ function loadEnv(envPath?: string): Env {
     envVars[key] = value;
   }
 
-  // Merge with process.env (process.env takes precedence)
   const merged = { ...envVars, ...process.env };
 
   cachedEnv = EnvSchema.parse(merged);
@@ -201,7 +184,8 @@ function loadPreferences(prefsPath?: string): Preferences {
   } catch (error) {
     throw new Error(
       `Failed to read preferences file at ${path}. ` +
-        `Copy profile/preferences.yaml.example to profile/preferences.yaml and customize it.`
+        `Copy profile/preferences.yaml.example to profile/preferences.yaml and customize it.`,
+      { cause: error }
     );
   }
 
@@ -235,9 +219,6 @@ export function resetConfigCache(): void {
   cachedPrefsPath = null;
 }
 
-// ============================================================================
-// Re-export Zod schemas for testing
-// ============================================================================
 
 export { EnvSchema, PreferencesSchema, IdentitySchema, TrackConfigSchema, SafetySchema, LLMSchema, TailoringSchema, QAMemoryItemSchema, SourcesSchema, BrowserSchema };
 export type { ContractType } from '../discovery/types.js';

@@ -3,9 +3,6 @@ import { simpleParser, type ParsedMail } from 'mailparser';
 import { type WorkspaceContext } from '../core/workspace.js';
 import { resolveImapCredentials } from './email-sync.js';
 
-// ============================================================================
-// OTP reader — polls for recent 6-digit ATS verification codes
-// ============================================================================
 
 export interface OtpCode {
   code: string;
@@ -18,9 +15,9 @@ export interface OtpCode {
 }
 
 export interface OtpReaderOptions {
-  /** Look back this many minutes (default 30). */
+  
   sinceMinutes?: number;
-  /** Maximum number of recent messages to scan (default 50). */
+  
   maxMessages?: number;
 }
 
@@ -62,7 +59,6 @@ export function extractCode(parsed: ParsedMail, subject: string): string | null 
   collect(parsed.html);
 
   if (candidates.length === 0) return null;
-  // Prefer the first candidate found (subject first, then body, in document order).
   return candidates[0] ?? null;
 }
 
@@ -90,7 +86,6 @@ export async function fetchRecentOTP(
     const seqs: number[] = Array.isArray(searchResult) ? searchResult : [];
     if (seqs.length === 0) return null;
 
-    // Scan newest-first by taking the tail (IMAP search returns sequence order).
     const toScan = seqs.slice(-(options.maxMessages ?? 50));
     let best: OtpCode | null = null;
 
@@ -147,15 +142,13 @@ export async function fetchRecentOTP(
   } finally {
     try {
       await imap.logout();
-    } catch {
-      // ignore
+    } catch (_err) {
+      void _err;
     }
   }
 }
 
-/**
- * Convenience: return just the most recent 6-digit code string, or null.
- */
+
 export async function readOTP(ctx: WorkspaceContext, options?: OtpReaderOptions): Promise<string | null> {
   const otp = await fetchRecentOTP(ctx, options);
   return otp ? otp.code : null;

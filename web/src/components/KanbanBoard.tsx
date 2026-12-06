@@ -117,7 +117,6 @@ export interface KanbanBoardProps {
 export function KanbanBoard({ jobs, onJobSelect }: KanbanBoardProps) {
   const [expandedColumn, setExpandedColumn] = useState<string | null>(null);
 
-  // Group jobs by column
   const columns = new Map<KanbanColumn, Job[]>();
   for (const col of KANBAN_COLUMNS) {
     columns.set(col.id, []);
@@ -128,7 +127,6 @@ export function KanbanBoard({ jobs, onJobSelect }: KanbanBoardProps) {
     columns.get(col)!.push(job);
   }
 
-  // Sort each column by discoveredAt descending
   for (const [colId, jobsList] of columns) {
     jobsList.sort((a, b) => b.discoveredAt - a.discoveredAt);
   }

@@ -9,9 +9,6 @@ const PROJECT_ROOT = resolve(__dirname, '..');
 const TEMPLATE_PATH = resolve(PROJECT_ROOT, 'templates/resume.typ');
 const ARTIFACTS_DIR = resolve(PROJECT_ROOT, 'data/artifacts');
 
-// ============================================================================
-// Types
-// ============================================================================
 
 export interface RenderResult {
   typPath: string;
@@ -25,12 +22,9 @@ export interface RenderOptions {
   jobId: string;
   tailoredResume: TailoredResume;
   outputDir?: string;
-  dryRun?: boolean; // If true, only write .typ, don't compile
+  dryRun?: boolean; 
 }
 
-// ============================================================================
-// Data Transformation for Typst Template
-// ============================================================================
 
 function formatDateForTypst(dateStr: string, isCurrent: boolean): string {
   if (!dateStr) return '';
@@ -133,9 +127,6 @@ function transformForTypst(resume: TailoredResume) {
   };
 }
 
-// ============================================================================
-// Template Rendering
-// ============================================================================
 
 function toTypstValue(value: unknown): string {
   if (value === null || value === undefined) {
@@ -173,9 +164,6 @@ function renderTypstTemplate(data: ReturnType<typeof transformForTypst>): string
   return `${dataInjection}\n\n${templateContent}`;
 }
 
-// ============================================================================
-// Typst Compilation
-// ============================================================================
 
 function checkTypstAvailable(): { available: boolean; version?: string; error?: string } {
   try {
@@ -209,14 +197,10 @@ function compileTypst(typPath: string, pdfPath: string): { success: boolean; out
   }
 }
 
-// ============================================================================
-// Public API
-// ============================================================================
 
 export async function renderResume(options: RenderOptions): Promise<RenderResult> {
   const { jobId, tailoredResume, outputDir = ARTIFACTS_DIR, dryRun = false } = options;
 
-  // Ensure output directory exists
   const jobArtifactDir = resolve(outputDir, jobId);
   if (!existsSync(jobArtifactDir)) {
     mkdirSync(jobArtifactDir, { recursive: true });
@@ -226,13 +210,10 @@ export async function renderResume(options: RenderOptions): Promise<RenderResult
   const pdfPath = resolve(jobArtifactDir, 'resume.pdf');
 
   try {
-    // Transform data for template
     const templateData = transformForTypst(tailoredResume);
 
-    // Render template
     const typContent = renderTypstTemplate(templateData);
 
-    // Write .typ file
     writeFileSync(typPath, typContent, 'utf-8');
 
     if (dryRun) {
@@ -245,7 +226,6 @@ export async function renderResume(options: RenderOptions): Promise<RenderResult
       };
     }
 
-    // Check typst availability
     const typstCheck = checkTypstAvailable();
     if (!typstCheck.available) {
       const errorMsg = `typst binary not found or not working. ${typstCheck.error ?? ''}. Install typst: https://typst.app/docs/install/`;
@@ -258,7 +238,6 @@ export async function renderResume(options: RenderOptions): Promise<RenderResult
       };
     }
 
-    // Compile to PDF
     const compileResult = compileTypst(typPath, pdfPath);
 
     if (!compileResult.success) {
@@ -271,7 +250,6 @@ export async function renderResume(options: RenderOptions): Promise<RenderResult
       };
     }
 
-    // Verify PDF was created
     if (!existsSync(pdfPath)) {
       return {
         typPath,
@@ -298,9 +276,6 @@ export async function renderResume(options: RenderOptions): Promise<RenderResult
   }
 }
 
-// ============================================================================
-// Convenience: Render from JSON file
-// ============================================================================
 
 export async function renderResumeFromJson(
   jsonPath: string,

@@ -3,9 +3,6 @@ import { llmSmartCall } from '../core/llm.js';
 import type { CandidateProfile, FactInventory, ExperienceEntry, EducationEntry } from '../core/profile-parser.js';
 import type { TailoredResume, TailoredExperienceEntry } from './resume-tailor.js';
 
-// ============================================================================
-// Types & Schemas
-// ============================================================================
 
 export const FactCheckResultSchema = z.object({
   passed: z.boolean(),
@@ -44,9 +41,6 @@ export interface VerificationContext {
   jobDescription?: string;
 }
 
-// ============================================================================
-// Deterministic Verification (Fast, No LLM)
-// ============================================================================
 
 function verifyEmployers(
   tailored: TailoredResume,
@@ -78,7 +72,6 @@ function verifyDates(
 ): FactCheckResult['issues'] {
   const issues: FactCheckResult['issues'] = [];
 
-  // Build a map of employer -> allowed date ranges
   const dateMap = new Map<string, FactInventory['dateRanges'][0][]>();
   for (const dr of facts.dateRanges) {
     const key = dr.employer.toLowerCase().trim();
@@ -91,11 +84,9 @@ function verifyDates(
     const allowedRanges = dateMap.get(key);
 
     if (!allowedRanges || allowedRanges.length === 0) {
-      // Already caught by employer check
       continue;
     }
 
-    // Check if the tailored dates match any allowed range for this employer
     let matched = false;
     for (const allowed of allowedRanges) {
       const startMatch = normalizeDateForCompare(exp.startDate) === normalizeDateForCompare(allowed.startDate);
@@ -134,11 +125,9 @@ function verifyDates(
 }
 
 function normalizeDateForCompare(date: string): string {
-  // Normalize to YYYY-MM or YYYY
   const cleaned = date.replace(/[–—]/g, '-').trim();
   if (/^\d{4}-\d{2}$/.test(cleaned)) return cleaned;
   if (/^\d{4}$/.test(cleaned)) return cleaned;
-  // Try to parse month name
   const monthMap: Record<string, string> = {
     jan: '01', january: '01',
     feb: '02', february: '02',
@@ -168,7 +157,6 @@ function verifyDegrees(
 ): FactCheckResult['issues'] {
   const issues: FactCheckResult['issues'] = [];
 
-  // Build a set of known degrees (degree + institution + year)
   const knownDegrees = new Set(
     facts.degrees.map(
       (d) =>
@@ -179,7 +167,6 @@ function verifyDegrees(
   for (const edu of tailored.education) {
     const key = `${edu.degree.toLowerCase().trim()}|${edu.institution.toLowerCase().trim()}|${edu.endDate ?? edu.startDate}`;
     if (!knownDegrees.has(key)) {
-      // Try fuzzy match on degree + institution
       const fuzzyMatch = facts.degrees.some(
         (d) =>
           d.degree.toLowerCase().trim() === edu.degree.toLowerCase().trim() &&
@@ -210,7 +197,6 @@ function verifySkills(
   const issues: FactCheckResult['issues'] = [];
   const knownSkills = new Set(facts.skills.map((s) => s.toLowerCase().trim()));
 
-  // Check all skill categories
   const skillCategories: (keyof typeof tailored.skills)[] = [
     'languages',
     'frontend',
@@ -226,7 +212,6 @@ function verifySkills(
     for (const skill of tailored.skills[cat]) {
       const normalized = skill.toLowerCase().trim();
       if (!knownSkills.has(normalized)) {
-        // Fuzzy check: does the core skill name match?
         const coreSkill = skill.split(' (')[0]!.toLowerCase().trim();
         const fuzzyMatch = facts.skills.some((s) =>
           s.toLowerCase().trim().startsWith(coreSkill)
@@ -234,7 +219,7 @@ function verifySkills(
         if (!fuzzyMatch) {
           issues.push({
             type: 'skill_hallucination',
-            severity: 'warning', // Warning not error - skill naming variations are common
+            severity: 'warning', 
             field: `skills.${cat}[${tailored.skills[cat].indexOf(skill)}]`,
             expected: `One of known skills: ${facts.skills.slice(0, 20).join(', ')}...`,
             found: skill,
@@ -254,7 +239,6 @@ function verifyTitles(
 ): FactCheckResult['issues'] {
   const issues: FactCheckResult['issues'] = [];
 
-  // Build map of company -> allowed titles
   const titleMap = new Map<string, Set<string>>();
   for (const exp of profile.experience) {
     const key = exp.company.toLowerCase().trim();
@@ -323,7 +307,6 @@ function verifyBullets(
 ): FactCheckResult['issues'] {
   const issues: FactCheckResult['issues'] = [];
 
-  // Build map of company -> all original bullets
   const bulletMap = new Map<string, string[]>();
   for (const exp of profile.experience) {
     const key = exp.company.toLowerCase().trim();
@@ -338,8 +321,6 @@ function verifyBullets(
     for (const bullet of exp.bullets) {
       const normalized = bullet.toLowerCase().trim();
 
-      // Check if bullet has a substantial match with any original bullet
-      // We look for at least 60% word overlap or key metric preservation
       let matched = false;
       for (const orig of originalBullets) {
         if (bulletsSubstantiallyMatch(normalized, orig)) {
@@ -365,11 +346,9 @@ function verifyBullets(
 }
 
 function bulletsSubstantiallyMatch(tailored: string, original: string): boolean {
-  // Extract key metrics/numbers from both
   const tailoredMetrics = extractMetrics(tailored);
   const originalMetrics = extractMetrics(original);
 
-  // If both have metrics, they must match
   if (tailoredMetrics.length > 0 && originalMetrics.length > 0) {
     const metricsMatch = tailoredMetrics.some((m) =>
       originalMetrics.some((om) => om.includes(m) || m.includes(om))
@@ -377,7 +356,6 @@ function bulletsSubstantiallyMatch(tailored: string, original: string): boolean 
     if (!metricsMatch) return false;
   }
 
-  // Word overlap check
   const tailoredWords = new Set(
     tailored
       .split(/\s+/)
@@ -397,11 +375,10 @@ function bulletsSubstantiallyMatch(tailored: string, original: string): boolean 
   }
 
   const overlapRatio = tailoredWords.size > 0 ? overlap / tailoredWords.size : 0;
-  return overlapRatio >= 0.5; // 50% word overlap threshold
+  return overlapRatio >= 0.5; 
 }
 
 function extractMetrics(text: string): string[] {
-  // Extract percentages, dollar amounts, numbers with units, etc.
   const metricRegex =
     /(\d+(?:\.\d+)?%|\$\d+(?:[KM]|\.\d+[KM]?)?|\d+(?:,\d{3})*(?:\.\d+)?[KM]?|\d+x|\d+\.\d+x)/gi;
   const matches = text.match(metricRegex);
@@ -414,7 +391,6 @@ function verifyTechnologies(
 ): FactCheckResult['issues'] {
   const issues: FactCheckResult['issues'] = [];
 
-  // Build map of company -> all technologies used
   const techMap = new Map<string, Set<string>>();
   for (const exp of profile.experience) {
     const key = exp.company.toLowerCase().trim();
@@ -424,7 +400,6 @@ function verifyTechnologies(
     }
   }
 
-  // Also get global skills
   const allSkills = new Set<string>();
   for (const cat of Object.values(profile.skills)) {
     for (const skill of cat) {
@@ -454,15 +429,11 @@ function verifyTechnologies(
   return issues;
 }
 
-// ============================================================================
-// LLM-Assisted Verification (Catches subtle hallucinations)
-// ============================================================================
 
 async function llmVerifyBullets(
   tailored: TailoredResume,
   profile: CandidateProfile
 ): Promise<FactCheckResult['issues']> {
-  // Prepare data for LLM
   const comparisonData = tailored.experience.map((exp) => {
     const original = profile.experience.find(
       (e) => e.company.toLowerCase().trim() === exp.company.toLowerCase().trim()
@@ -504,15 +475,11 @@ async function llmVerifyBullets(
       message: i.issue,
     }));
   } catch (error) {
-    // LLM verification is best-effort; don't fail the whole check
     console.warn('LLM bullet verification failed:', (error as Error).message);
     return [];
   }
 }
 
-// ============================================================================
-// Main Verification Function
-// ============================================================================
 
 export async function verifyTailoredResume(
   context: VerificationContext,
@@ -521,7 +488,6 @@ export async function verifyTailoredResume(
   const { profile, tailoredResume } = context;
   const allIssues: FactCheckResult['issues'] = [];
 
-  // Run deterministic checks
   allIssues.push(...verifyEmployers(tailoredResume, profile.factInventory));
   allIssues.push(...verifyDates(tailoredResume, profile.factInventory));
   allIssues.push(...verifyDegrees(tailoredResume, profile.factInventory));
@@ -531,13 +497,11 @@ export async function verifyTailoredResume(
   allIssues.push(...verifyBullets(tailoredResume, profile));
   allIssues.push(...verifyTechnologies(tailoredResume, profile));
 
-  // Run LLM-assisted check (optional)
   if (!options?.skipLLM) {
     const llmIssues = await llmVerifyBullets(tailoredResume, profile);
     allIssues.push(...llmIssues);
   }
 
-  // Compute summary
   const errors = allIssues.filter((i) => i.severity === 'error').length;
   const warnings = allIssues.filter((i) => i.severity === 'warning').length;
   const passed = allIssues.length - errors - warnings;
@@ -546,7 +510,7 @@ export async function verifyTailoredResume(
     passed: errors === 0,
     issues: allIssues,
     summary: {
-      totalChecks: allIssues.length + (errors + warnings + passed), // Approximate
+      totalChecks: allIssues.length + (errors + warnings + passed), 
       passed: passed,
       warnings,
       errors,
@@ -556,9 +520,6 @@ export async function verifyTailoredResume(
   return FactCheckResultSchema.parse(result);
 }
 
-// ============================================================================
-// Convenience: Quick deterministic-only check
-// ============================================================================
 
 export function quickVerifyTailoredResume(
   tailored: TailoredResume,

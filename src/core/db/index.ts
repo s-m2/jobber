@@ -17,10 +17,7 @@ export interface DbHandle {
   close: () => void;
 }
 
-/**
- * Open an isolated SQLite database connection (non-singleton).
- * Used by WorkspaceContext so multiple workspaces can be served concurrently.
- */
+
 export function openDb(dbPath: string): DbHandle {
   const dir = resolve(dbPath, '..');
   if (!existsSync(dir)) {
@@ -43,11 +40,7 @@ export function openDb(dbPath: string): DbHandle {
   };
 }
 
-/**
- * Initialize the SQLite database connection with WAL mode and foreign keys enabled.
- * @param dbPath Optional custom database path (for testing)
- * @returns Drizzle database instance
- */
+
 export function getDb(dbPath?: string): ReturnType<typeof drizzle> {
   if (dbInstance && !dbPath) return dbInstance;
 
@@ -64,16 +57,12 @@ export function getDb(dbPath?: string): ReturnType<typeof drizzle> {
   return dbInstance;
 }
 
-/**
- * Get the raw SQLite instance for direct queries if needed.
- */
+
 export function getSqlite(): Database.Database | null {
   return sqliteInstance;
 }
 
-/**
- * Close the database connection.
- */
+
 export function closeDb(): void {
   if (sqliteInstance) {
     sqliteInstance.close();
@@ -82,12 +71,9 @@ export function closeDb(): void {
   }
 }
 
-/**
- * Reset the database instance (for testing).
- */
+
 export function resetDb(): void {
   closeDb();
 }
 
-// Re-export schema for convenience
 export * from './schema.js';

@@ -2,9 +2,6 @@ import { z } from 'zod';
 import { llmSmartCall } from '../core/llm.js';
 import type { CandidateProfile, ExperienceEntry, EducationEntry, ProjectEntry, Skills } from '../core/profile-parser.js';
 
-// ============================================================================
-// Types & Schemas for Tailored Resume
-// ============================================================================
 
 export const TailoredExperienceEntrySchema = z.object({
   title: z.string().min(1),
@@ -84,7 +81,6 @@ export const TailoredResumeSchema = z.object({
   projects: z.array(TailoredProjectEntrySchema).default([]),
   skills: TailoredSkillsSchema,
   languages: z.array(TailoredLanguageEntrySchema).default([]),
-  // Metadata for audit trail
   metadata: z.object({
     tailoredAt: z.string().datetime(),
     jobDescriptionHash: z.string(),
@@ -107,9 +103,6 @@ export interface JobDescription {
   remotePolicy?: string;
 }
 
-// ============================================================================
-// Prompt Builders
-// ============================================================================
 
 function buildExperiencePrompt(profile: CandidateProfile, job: JobDescription): string {
   const expEntries = profile.experience.map((exp, idx) => ({
@@ -260,9 +253,6 @@ INSTRUCTIONS:
 Return JSON: { "summary": "string" }`;
 }
 
-// ============================================================================
-// Main Tailoring Function
-// ============================================================================
 
 export async function tailorResume(
   profile: CandidateProfile,
@@ -270,7 +260,6 @@ export async function tailorResume(
 ): Promise<TailoredResume> {
   const jobDescriptionHash = hashString(`${job.title}|${job.company}|${job.description}`);
 
-  // Run all LLM calls in parallel
   const [experienceResult, educationResult, projectsResult, skillsResult, summaryResult] =
     await Promise.all([
       llmSmartCall({
@@ -315,7 +304,6 @@ export async function tailorResume(
       }),
     ]);
 
-  // Aggregate usage
   const totalPromptTokens =
     experienceResult.usage.promptTokens +
     educationResult.usage.promptTokens +
@@ -335,7 +323,6 @@ export async function tailorResume(
     skillsResult.usage.estimatedCostUsd +
     summaryResult.usage.estimatedCostUsd;
 
-  // Build final tailored resume with defaults
   const tailoredResume: TailoredResume = {
     contact: {
       fullName: profile.contact.fullName,
@@ -390,14 +377,10 @@ export async function tailorResume(
     },
   };
 
-  // Validate final output
   const validated = TailoredResumeSchema.parse(tailoredResume);
   return validated;
 }
 
-// ============================================================================
-// Utility
-// ============================================================================
 
 function hashString(str: string): string {
   let hash = 0;

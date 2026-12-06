@@ -69,7 +69,6 @@ export function ArtifactViewer({
           const isImage = artifact.filename.endsWith('.png') || artifact.filename.endsWith('.jpg');
           const artifactUrl = `/api/workspaces/${workspaceId}/artifacts/${encodeURIComponent(job.id)}/${encodeURIComponent(artifact.filename)}`;
 
-          // Determine availability based on artifact type
           let available = false;
           if (artifact.key === 'resume') available = !!resumePdfPath;
           else if (artifact.key === 'coverLetter') available = !!coverLetterPath;
@@ -129,7 +128,7 @@ export function ArtifactViewer({
         })}
       </div>
 
-      {/* Inline PDF preview for resume */}
+      {}
       {resumePdfPath && (
         <div className="rounded-xl border border-border bg-slate-900/50 overflow-hidden">
           <div className="px-4 py-2 border-b border-border bg-slate-900/30 flex items-center justify-between">
@@ -151,7 +150,7 @@ export function ArtifactViewer({
         </div>
       )}
 
-      {/* Fact check summary */}
+      {}
       {Object.keys(factCheck).length > 0 && (
         <div className="rounded-xl border border-border bg-slate-900/50 overflow-hidden">
           <div className="px-4 py-3">
@@ -171,7 +170,7 @@ export function ArtifactViewer({
         </div>
       )}
 
-      {/* Cover letter preview */}
+      {}
       {coverLetterPath && (
         <div className="rounded-xl border border-border bg-slate-900/50 overflow-hidden">
           <div className="px-4 py-3 border-b border-border bg-slate-900/30">
