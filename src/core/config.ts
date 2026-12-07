@@ -49,6 +49,7 @@ const IdentitySchema = z.object({
     us: z.array(z.string()).optional().default(['1099', 'C2C', 'B2B', 'EOR']),
     eu: z.array(z.string()).optional().default(['B2B', 'UoP']),
   }).optional().default({ us: ['1099', 'C2C', 'B2B', 'EOR'], eu: ['B2B', 'UoP'] }),
+  workAuthSummary: z.string().optional(),
 });
 
 const TrackConfigSchema = z.object({
@@ -78,6 +79,9 @@ const TailoringSchema = z.object({
   maxBulletsPerRole: z.number().int().positive().default(5),
   emphasizeSkills: z.array(z.string()).default([]),
   deemphasizeSkills: z.array(z.string()).default([]),
+  announceJobber: z.boolean().optional(),
+  announceJobberUrl: z.string().url().optional(),
+  announceJobberText: z.string().optional(),
 });
 
 const QAMemoryItemSchema = z.object({

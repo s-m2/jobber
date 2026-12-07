@@ -90,13 +90,13 @@ function verifyDates(
     let matched = false;
     for (const allowed of allowedRanges) {
       const startMatch = normalizeDateForCompare(exp.startDate) === normalizeDateForCompare(allowed.startDate);
+      const expEnd = exp.endDate ?? (exp.isCurrent ? 'Present' : undefined);
+      const allowedEnd = allowed.endDate ?? (allowed.isCurrent ? 'Present' : undefined);
       const endMatch =
-        (exp.endDate === undefined && allowed.endDate === undefined && allowed.isCurrent) ||
-        (exp.endDate !== undefined &&
-          exp.endDate !== null &&
-          allowed.endDate !== undefined &&
-          normalizeDateForCompare(exp.endDate) === normalizeDateForCompare(allowed.endDate)) ||
-        (exp.endDate === undefined && allowed.isCurrent);
+        (expEnd === undefined && allowedEnd === undefined && allowed.isCurrent) ||
+        (expEnd !== undefined &&
+          allowedEnd !== undefined &&
+          normalizeDateForCompare(expEnd) === normalizeDateForCompare(allowedEnd));
 
       if (startMatch && endMatch) {
         matched = true;
@@ -127,6 +127,7 @@ function verifyDates(
 
 function normalizeDateForCompare(date: string): string {
   const cleaned = date.replace(/[–—]/g, '-').trim();
+  if (cleaned.toLowerCase() === 'present') return 'present';
   if (/^\d{4}-\d{2}$/.test(cleaned)) return cleaned;
   if (/^\d{4}$/.test(cleaned)) return cleaned;
   const monthMap: Record<string, string> = {

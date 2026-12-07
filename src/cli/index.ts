@@ -411,6 +411,10 @@ async function cmdTailor(
           tailoredResume,
           outputDir: ctx.paths.artifactsDir,
           dryRun: ctx.preferences.safety.dryRun,
+          workAuthSummary: ctx.preferences.identity.workAuthSummary ?? null,
+          announceJobber: ctx.preferences.tailoring.announceJobber ?? false,
+          announceJobberUrl: ctx.preferences.tailoring.announceJobberUrl ?? null,
+          announceJobberText: ctx.preferences.tailoring.announceJobberText ?? null,
         });
 
         if (!renderResult.success) {
@@ -426,6 +430,13 @@ async function cmdTailor(
             job: jobDesc,
             tone: 'professional',
             length: 'medium',
+            projects: tailoredResume.projects.map((p) => ({
+              name: p.name,
+              description: p.description,
+              technologies: p.technologies,
+              url: p.url,
+            })),
+            github: profile.contact.github,
           },
           ctx.llm
         );

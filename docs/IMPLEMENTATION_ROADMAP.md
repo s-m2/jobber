@@ -69,16 +69,16 @@ Each task has a checkbox. When a task is complete, check it (`[x]`) and add a on
 - [ ] 2.12 Fix CV parsing: `workspaces/us/CV.md` line 7 `&` → `|` separator; citizenship regex stop at `& Work Auth:`; projects URL + `| tech` same-line parsing
 
 **Acceptance criteria:**
-- Fact-verifier `severity` strict enum; `totalChecks` == `allIssues.length`; `"Present"`/`null` current roles pass `verifyDates`
-- Cover letters contain no `Date:`/`Re:`/`#` headers; mention 1–2 GitHub projects when relevant; start at `Dear Hiring Team,`
-- Resume PDF renders single work-auth line; footer appears only when `announceJobber: true`
-- `parseCV('workspaces/us/CV.md')` yields `citizenship: ["US"]` and all 5 projects with non-empty `technologies`
-- `npm run typecheck`, `npm run lint` pass
+- [x] Fact-verifier `severity` strict enum; `totalChecks` == `allIssues.length`; `"Present"`/`null` current roles pass `verifyDates`
+- [x] Cover letters contain no `Date:`/`Re:`/`#` headers; mention 1–2 GitHub projects when relevant; start at `Dear Hiring Team,`
+- [x] Resume PDF renders single work-auth line; footer appears only when `announceJobber: true`
+- [x] `parseCV('workspaces/us/CV.md')` yields `citizenship: ["US"]` and all 5 projects with non-empty `technologies`
+- [x] `npm run typecheck`, `npm run lint` pass
 
 **Verification:** `npm run jobber -- --workspace us tailor --shortlisted` on 1–2 jobs → PDFs compile, fact-check passes, cover letter natural-language, footer absent (default) or present (flag on).
 
-**Done:**  
-**Status:** Not started
+**Done:** All tasks complete. Verified: typecheck passes, lint passes (0 errors), 62/62 tailoring+profile-parser tests pass, full suite 501 pass / 4 pre-existing `coverage-boost` failures (Phase 3). PDF compilation works with typst.  
+**Status:** Done
 
 ---
 

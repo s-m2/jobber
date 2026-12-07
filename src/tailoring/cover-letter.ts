@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type LLMClient } from '../core/llm.js';
 import type { CandidateProfile } from '../core/profile-parser.js';
 import type { JobDescription } from './resume-tailor.js';
+import { computeYearsExperience } from './resume-tailor.js';
 
 
 export const CoverLetterSchema = z.object({
@@ -22,13 +23,15 @@ export interface CoverLetterOptions {
   profile: CandidateProfile;
   job: JobDescription;
   tone?: 'professional' | 'conversational' | 'enthusiastic';
-  length?: 'short' | 'medium' | 'long'; 
+  length?: 'short' | 'medium' | 'long';
   customInstructions?: string;
+  projects?: Array<{ name: string; description?: string | null; technologies?: string[]; url?: string | null }>;
+  github?: string | null;
 }
 
 
 function buildCoverLetterPrompt(options: CoverLetterOptions): string {
-  const { profile, job, tone = 'professional', length = 'medium', customInstructions } = options;
+  const { profile, job, tone = 'professional', length = 'medium', customInstructions, projects, github } = options;
 
   const lengthGuide = {
     short: '~150 words (3 short paragraphs)',
@@ -56,11 +59,12 @@ function buildCoverLetterPrompt(options: CoverLetterOptions): string {
     bullets: e.bullets.slice(0, 2),
   }));
 
-  const totalYears = profile.experience.reduce((acc, e) => {
-    const start = parseInt(e.startDate.substring(0, 4));
-    const end = e.endDate ? parseInt(e.endDate.substring(0, 4)) : new Date().getFullYear();
-    return acc + (end - start);
-  }, 0);
+  const portfolioLines = (projects ?? [])
+    .slice(0, 3)
+    .map((p) => `- ${p.name}: ${p.description ?? ''}${p.technologies?.length ? ` (${p.technologies.join(', ')})` : ''}${p.url ? ` - ${p.url}` : ''}`)
+    .join('\n');
+
+  const totalYears = computeYearsExperience(profile.experience);
 
   return `TASK: Write a grounded, tailored cover letter for a specific job application.
 
@@ -78,18 +82,19 @@ CANDIDATE PROFILE:
 - Name: ${profile.contact.fullName}
 - Headline: ${profile.contact.headline ?? 'N/A'}
 - Location: ${profile.contact.location}
-- Citizenship: ${profile.contact.citizenship.join(', ') ?? 'Not specified'}
-- Work Authorization: US: ${profile.contact.workAuthorization.us.join(', ') ?? 'None'}; EU: ${profile.contact.workAuthorization.eu.join(', ') ?? 'None'}
+- GitHub: ${github ?? 'Not specified'}
 - Years Experience: ${totalYears}+ years
 - Top Skills: ${topSkills}
 - Recent Roles:
 ${JSON.stringify(recentRoles, null, 2)}
 - Education: ${profile.education.map((e) => `${e.degree} @ ${e.institution} (${e.endDate ?? e.startDate})`).join('; ')}
 
+${portfolioLines.length > 0 ? `SELECTED PORTFOLIO PIECES (mention 1-2 of these naturally when relevant to the role):\n${portfolioLines}\n` : ''}
+
 STYLE REQUIREMENTS:
 - Tone: ${tone} - ${toneGuide[tone]}
 - Length: ${length} - ${lengthGuide[length]}
-- Format: Markdown with proper business letter structure
+- Format: Natural language only. Start directly with "Dear Hiring Team," (or "Hi ${job.company} team,"). NO metadata headers such as Date:, Re:, Subject:, Work Authorization:, or # headings. NO formal business-letter block at the top. Write as a human would write an email.
 - Address hiring manager generically (e.g., "Dear Hiring Team,")
 
 GROUNDING RULES (CRITICAL - VIOLATIONS WILL BE REJECTED):
@@ -99,6 +104,7 @@ GROUNDING RULES (CRITICAL - VIOLATIONS WILL BE REJECTED):
 4. You MAY rephrase and connect existing facts to the job requirements
 5. You MAY mention work authorization status if relevant to the job (e.g., "As a US citizen authorized for B2B/1099/C2C...")
 6. Specific metrics/numbers MUST come from the CV bullets
+7. WHEN RELEVANT to the role, weave 1-2 of the selected portfolio pieces above naturally into the body paragraphs, including their names and URLs.
 
 ${customInstructions ? `\nADDITIONAL INSTRUCTIONS:\n${customInstructions}` : ''}
 
@@ -124,8 +130,10 @@ export async function generateCoverLetter(options: CoverLetterOptions, llm: LLMC
     maxTokens: 4096,
   });
 
+  const markdown = stripCoverLetterHeaders(result.data.markdown);
+
   const coverLetter: CoverLetter = {
-    markdown: result.data.markdown,
+    markdown,
     metadata: {
       generatedAt: new Date().toISOString(),
       jobDescriptionHash,
@@ -137,6 +145,35 @@ export async function generateCoverLetter(options: CoverLetterOptions, llm: LLMC
   };
 
   return CoverLetterSchema.parse(coverLetter);
+}
+
+
+function stripCoverLetterHeaders(markdown: string): string {
+  const lines = markdown.split('\n');
+  let startIdx = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    const lower = line.toLowerCase();
+    if (lower.startsWith('dear ') || lower.startsWith('hi ')) {
+      startIdx = i;
+      break;
+    }
+    if (
+      lower.startsWith('date:') ||
+      lower.startsWith('re:') ||
+      lower.startsWith('subject:') ||
+      lower.startsWith('work authorization') ||
+      lower.startsWith('#') ||
+      line === ''
+    ) {
+      continue;
+    }
+    if (!lower.startsWith('date:') && !lower.startsWith('re:') && !lower.startsWith('subject:')) {
+      startIdx = i;
+      break;
+    }
+  }
+  return lines.slice(startIdx).join('\n').trimStart();
 }
 
 

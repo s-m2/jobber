@@ -22,7 +22,11 @@ export interface RenderOptions {
   jobId: string;
   tailoredResume: TailoredResume;
   outputDir?: string;
-  dryRun?: boolean; 
+  dryRun?: boolean;
+  workAuthSummary?: string | null;
+  announceJobber?: boolean;
+  announceJobberUrl?: string | null;
+  announceJobberText?: string | null;
 }
 
 
@@ -68,7 +72,12 @@ function escapeTypstString(str: string): string {
     .replace(/\t/g, '\\t');
 }
 
-function transformForTypst(resume: TailoredResume) {
+function transformForTypst(resume: TailoredResume, opts?: {
+  workAuthSummary?: string | null;
+  announceJobber?: boolean;
+  announceJobberUrl?: string | null;
+  announceJobberText?: string | null;
+}) {
   return {
     contact: {
       fullName: resume.contact.fullName,
@@ -83,7 +92,11 @@ function transformForTypst(resume: TailoredResume) {
         us: resume.contact.workAuthorization.us,
         eu: resume.contact.workAuthorization.eu,
       },
+      workAuthSummary: opts?.workAuthSummary ?? '',
     },
+    announceJobber: opts?.announceJobber ?? false,
+    announceJobberUrl: opts?.announceJobberUrl ?? null,
+    announceJobberText: opts?.announceJobberText ?? null,
     summary: resume.summary,
     experience: resume.experience.map((exp) => ({
       title: exp.title,
@@ -210,7 +223,12 @@ export async function renderResume(options: RenderOptions): Promise<RenderResult
   const pdfPath = resolve(jobArtifactDir, 'resume.pdf');
 
   try {
-    const templateData = transformForTypst(tailoredResume);
+    const templateData = transformForTypst(tailoredResume, {
+      workAuthSummary: options.workAuthSummary ?? null,
+      announceJobber: options.announceJobber ?? false,
+      announceJobberUrl: options.announceJobberUrl ?? null,
+      announceJobberText: options.announceJobberText ?? null,
+    });
 
     const typContent = renderTypstTemplate(templateData);
 

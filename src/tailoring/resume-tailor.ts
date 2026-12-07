@@ -237,11 +237,7 @@ CANDIDATE PROFILE:
     ...profile.skills.databases.slice(0, 2),
     ...profile.skills.cloudDevOps.slice(0, 3),
   ].join(', ')}
-- Years Experience: ${profile.experience.length} roles, ${profile.experience.reduce((acc, e) => {
-    const start = parseInt(e.startDate.substring(0, 4));
-    const end = e.endDate ? parseInt(e.endDate.substring(0, 4)) : new Date().getFullYear();
-    return acc + (end - start);
-  }, 0)}+ years
+- Years Experience: ${profile.experience.length} roles, ${computeYearsExperience(profile.experience)}+ years
 
 INSTRUCTIONS:
 1. Write 3-5 sentences highlighting the most relevant experience for THIS specific job
@@ -251,6 +247,38 @@ INSTRUCTIONS:
 5. Keep it concise and impactful
 
 Return JSON: { "summary": "string" }`;
+}
+export function computeYearsExperience(experience: ExperienceEntry[]): number {
+  const intervals: Array<{ start: number; end: number }> = [];
+  const now = new Date().getFullYear();
+
+  for (const exp of experience) {
+    const start = parseInt(exp.startDate.substring(0, 4), 10);
+    const endStr = exp.endDate ?? (exp.isCurrent ? String(now) : exp.startDate);
+    const end = parseInt(String(endStr).substring(0, 4), 10);
+    if (Number.isNaN(start) || Number.isNaN(end) || end < start) continue;
+    intervals.push({ start, end });
+  }
+
+  if (intervals.length === 0) return 0;
+
+  intervals.sort((a, b) => a.start - b.start);
+  const merged: Array<{ start: number; end: number }> = [intervals[0]!];
+  for (let i = 1; i < intervals.length; i++) {
+    const last = merged[merged.length - 1]!;
+    const cur = intervals[i]!;
+    if (cur.start <= last.end) {
+      last.end = Math.max(last.end, cur.end);
+    } else {
+      merged.push(cur);
+    }
+  }
+
+  let total = 0;
+  for (const m of merged) {
+    total += m.end - m.start;
+  }
+  return total;
 }
 
 
