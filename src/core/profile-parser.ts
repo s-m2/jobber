@@ -486,17 +486,20 @@ function parseProjects(content: string): ProjectEntry[] {
       const urlMatch = line.match(/(https?:\/\/[^\s]+)/);
       if (urlMatch) {
         url = urlMatch[1];
-        continue;
       }
       
       const techMatch = line.match(/\|\s*(.+)$/);
       if (techMatch) {
         technologies = (techMatch[1] ?? '').split(',').map(t => t.trim());
-        description = line.replace(/\|\s*.+$/, '').trim();
+        const descPart = line.replace(/\|\s*.+$/, '').trim();
+        const cleanDesc = descPart.replace(/https?:\/\/[^\s]+\s*/, '').trim();
+        if (cleanDesc && !description) {
+          description = cleanDesc;
+        }
         continue;
       }
       
-      if (!description) {
+      if (!urlMatch && !description) {
         description = line;
       }
     }

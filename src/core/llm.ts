@@ -28,6 +28,7 @@ export interface LLMOptions<T> {
   maxTokens?: number;
   maxRetries?: number;
   retryDelayMs?: number;
+  responseFormat?: 'json_object' | 'text';
 }
 
 const MODEL_PRICING: Record<string, { input: number; output: number }> = {
@@ -76,6 +77,7 @@ export class LLMClient {
   }
 
   getPricing(model: string): { input: number; output: number } {
+    if (model.includes(':free')) return { input: 0, output: 0 };
     if (MODEL_PRICING[model]) return MODEL_PRICING[model];
     for (const [key, pricing] of Object.entries(MODEL_PRICING)) {
       if (model.startsWith(key)) return pricing;
@@ -102,6 +104,7 @@ export class LLMClient {
       maxTokens = 4096,
       maxRetries = 3,
       retryDelayMs = 1000,
+      responseFormat = 'text',
     } = options;
 
     const model = this.getModel(tier);
@@ -117,13 +120,20 @@ export class LLMClient {
           ],
           temperature,
           max_tokens: maxTokens,
+          ...(responseFormat === 'json_object'
+            ? { response_format: { type: 'json_object' } }
+            : {}),
         });
 
         const responseModel = completion.model ?? model;
 
-        const content = completion.choices[0]?.message?.content;
+        const message = completion.choices[0]?.message as {
+          content?: string;
+          reasoning?: string;
+        };
+        const content = message?.content;
         if (!content) {
-          const reasoning = (completion.choices[0]?.message as any)?.reasoning;
+          const reasoning = message?.reasoning;
           if (reasoning && typeof reasoning === 'string' && reasoning.trim().length > 0) {
             throw new Error(`Empty response from LLM (reasoning only, no content): ${reasoning.slice(0, 200)}`);
           }
@@ -147,7 +157,10 @@ export class LLMClient {
         const promptTokens = completion.usage?.prompt_tokens ?? 0;
         const completionTokens = completion.usage?.completion_tokens ?? 0;
         const totalTokens = completion.usage?.total_tokens ?? promptTokens + completionTokens;
-        const estimatedCostUsd = this.calculateCost(responseModel, promptTokens, completionTokens);
+        const usageRaw = completion.usage as { cost?: number } | undefined;
+        const openrouterCost = usageRaw?.cost;
+        const estimatedCostUsd =
+          openrouterCost !== undefined ? openrouterCost : this.calculateCost(responseModel, promptTokens, completionTokens);
 
         const usage: LLMUsage = {
           promptTokens,

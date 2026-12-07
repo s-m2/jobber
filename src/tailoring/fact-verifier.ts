@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { llmSmartCall } from '../core/llm.js';
+import { type LLMClient } from '../core/llm.js';
 import type { CandidateProfile, FactInventory, ExperienceEntry, EducationEntry } from '../core/profile-parser.js';
 import type { TailoredResume, TailoredExperienceEntry } from './resume-tailor.js';
 
@@ -18,7 +18,7 @@ export const FactCheckResultSchema = z.object({
         'bullet_hallucination',
         'technology_hallucination',
       ]),
-      severity: z.string().optional(),
+      severity: z.enum(['error', 'warning']),
       field: z.string(),
       expected: z.string(),
       found: z.string(),
@@ -90,13 +90,13 @@ function verifyDates(
     let matched = false;
     for (const allowed of allowedRanges) {
       const startMatch = normalizeDateForCompare(exp.startDate) === normalizeDateForCompare(allowed.startDate);
+      const expEnd = exp.endDate ?? (exp.isCurrent ? 'Present' : undefined);
+      const allowedEnd = allowed.endDate ?? (allowed.isCurrent ? 'Present' : undefined);
       const endMatch =
-        (exp.endDate === undefined && allowed.endDate === undefined && allowed.isCurrent) ||
-        (exp.endDate !== undefined &&
-          exp.endDate !== null &&
-          allowed.endDate !== undefined &&
-          normalizeDateForCompare(exp.endDate) === normalizeDateForCompare(allowed.endDate)) ||
-        (exp.endDate === undefined && allowed.isCurrent);
+        (expEnd === undefined && allowedEnd === undefined && allowed.isCurrent) ||
+        (expEnd !== undefined &&
+          allowedEnd !== undefined &&
+          normalizeDateForCompare(expEnd) === normalizeDateForCompare(allowedEnd));
 
       if (startMatch && endMatch) {
         matched = true;
@@ -127,6 +127,7 @@ function verifyDates(
 
 function normalizeDateForCompare(date: string): string {
   const cleaned = date.replace(/[–—]/g, '-').trim();
+  if (cleaned.toLowerCase() === 'present') return 'present';
   if (/^\d{4}-\d{2}$/.test(cleaned)) return cleaned;
   if (/^\d{4}$/.test(cleaned)) return cleaned;
   const monthMap: Record<string, string> = {
@@ -433,7 +434,8 @@ function verifyTechnologies(
 
 async function llmVerifyBullets(
   tailored: TailoredResume,
-  profile: CandidateProfile
+  profile: CandidateProfile,
+  llm: LLMClient
 ): Promise<FactCheckResult['issues']> {
   const comparisonData = tailored.experience.map((exp) => {
     const original = profile.experience.find(
@@ -458,10 +460,11 @@ async function llmVerifyBullets(
   });
 
   try {
-    const result = await llmSmartCall({
+    const result = await llm.call({
       schema,
+      responseFormat: 'json_object',
       systemPrompt:
-        'You are a fact-checker. Compare tailored resume bullets against original CV bullets. Identify any hallucinated claims, exaggerated metrics, or invented technologies. Be strict but fair - rewording is OK, invention is not.',
+        'You are a fact-checker. Compare tailored resume bullets against original CV bullets. Identify any hallucinated claims, exaggerated metrics, or invented technologies. Be strict but fair - rewording is OK, invention is not. Return a JSON object with an "issues" array. Each issue has: company (string), bulletIndex (number, optional), issue (string, optional), severity (string, optional - "error" or "warning").',
       userPrompt: `Compare tailored bullets against original CV bullets:\n\n${JSON.stringify(comparisonData, null, 2)}\n\nReturn JSON with issues array.`,
       temperature: 0.1,
       maxTokens: 2000,
@@ -470,9 +473,10 @@ async function llmVerifyBullets(
     return result.data.issues.map((i) => {
       const idx = i.bulletIndex ?? 0;
       const exp = tailored.experience.find((e) => e.company === i.company);
+      const severity: 'error' | 'warning' = i.severity === 'warning' ? 'warning' : 'error';
       return {
         type: 'bullet_hallucination' as const,
-        severity: i.severity,
+        severity,
         field: `experience[${tailored.experience.findIndex((e) => e.company === i.company)}].bullets[${idx}]`,
         expected: 'Original CV bullet',
         found: exp?.bullets[idx] ?? '',
@@ -488,7 +492,8 @@ async function llmVerifyBullets(
 
 export async function verifyTailoredResume(
   context: VerificationContext,
-  options?: { skipLLM?: boolean }
+  options?: { skipLLM?: boolean },
+  llm?: LLMClient
 ): Promise<FactCheckResult> {
   const { profile, tailoredResume } = context;
   const allIssues: FactCheckResult['issues'] = [];
@@ -502,8 +507,8 @@ export async function verifyTailoredResume(
   allIssues.push(...verifyBullets(tailoredResume, profile));
   allIssues.push(...verifyTechnologies(tailoredResume, profile));
 
-  if (!options?.skipLLM) {
-    const llmIssues = await llmVerifyBullets(tailoredResume, profile);
+  if (!options?.skipLLM && llm) {
+    const llmIssues = await llmVerifyBullets(tailoredResume, profile, llm);
     allIssues.push(...llmIssues);
   }
 
@@ -515,7 +520,7 @@ export async function verifyTailoredResume(
     passed: errors === 0,
     issues: allIssues,
     summary: {
-      totalChecks: allIssues.length + (errors + warnings + passed), 
+      totalChecks: allIssues.length,
       passed: passed,
       warnings,
       errors,

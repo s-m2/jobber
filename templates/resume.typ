@@ -24,6 +24,7 @@
     github: none,
     citizenship: (),
     workAuthorization: (us: (), eu: ()),
+    workAuthSummary: none,
   ),
   summary: "",
   experience: (),
@@ -40,6 +41,9 @@
   ),
   projects: (),
   languages: (),
+  announceJobber: false,
+  announceJobberUrl: none,
+  announceJobberText: none,
 )
 // __RESUME_DATA_END__
 
@@ -187,12 +191,8 @@
     #if c.github != none { " | " + link(c.github)[GitHub] }
   ]
   #v(4pt)
-  #if c.citizenship.len() > 0 or c.workAuthorization.us.len() > 0 or c.workAuthorization.eu.len() > 0 {
-    text(size: 9pt, fill: muted-color)[
-      #if c.citizenship.len() > 0 { "Citizenship: " + c.citizenship.join(", ") }
-      #if c.workAuthorization.us.len() > 0 { " | US Work Auth: " + c.workAuthorization.us.join(", ") }
-      #if c.workAuthorization.eu.len() > 0 { " | EU Work Auth: " + c.workAuthorization.eu.join(", ") }
-    ]
+  #if c.workAuthSummary != none and c.workAuthSummary != "" {
+    text(size: 9pt, fill: muted-color)[#c.workAuthSummary]
     v(4pt)
   }
   #line(length: 100%, stroke: 1pt + accent-color)
@@ -238,7 +238,7 @@
       date-range
     )
     if edu.thesis != none and edu.thesis != "" {
-      text(size: 10pt, style: "italic")["Thesis: " + edu.thesis]
+      text(size: 10pt, style: "italic")[Thesis: #edu.thesis]
       v(4pt)
     }
     v(8pt)
@@ -271,4 +271,12 @@
 #if languages-content != none {
   section-title("LANGUAGES")
   languages-content
+}
+
+// --- ANNOUNCE JOBBER FOOTER ---
+#if resume-data.announceJobber {
+  v(12pt)
+  let footer-text = if resume-data.announceJobberText != none { resume-data.announceJobberText } else { "Found, tailored, and submitted by my autonomous job application bot — Jobber" }
+  let footer-url = if resume-data.announceJobberUrl != none { resume-data.announceJobberUrl } else { "https://github.com/jobber" }
+  text(size: 7.5pt, fill: muted-color, style: "italic", align: center)[#footer-text #link(footer-url)[#footer-url]]
 }

@@ -10,6 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ApplyContext } from '../src/applier/types.js';
 import type { AriaSnapshot, AriaElement, PendingQuestion } from '../src/applier/types.js';
 import type { CamofoxBrowserClient } from '../src/applier/camofox-client.js';
+import type { LLMClient } from '../src/core/llm.js';
 
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn(),
@@ -86,6 +87,7 @@ const baseContext: ApplyContext = {
     },
   } as unknown as NonNullable<ApplyContext['profile']>,
   preferences: {} as unknown as NonNullable<ApplyContext['preferences']>,
+  llm: { call: vi.fn() } as unknown as LLMClient,
   qaMemory: [],
 };
 

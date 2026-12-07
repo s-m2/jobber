@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { llmSmartCall } from '../core/llm.js';
+import { type LLMClient, type LLMResponse } from '../core/llm.js';
 import type { CandidateProfile, ExperienceEntry, EducationEntry, ProjectEntry, Skills } from '../core/profile-parser.js';
 
 
@@ -237,11 +237,7 @@ CANDIDATE PROFILE:
     ...profile.skills.databases.slice(0, 2),
     ...profile.skills.cloudDevOps.slice(0, 3),
   ].join(', ')}
-- Years Experience: ${profile.experience.length} roles, ${profile.experience.reduce((acc, e) => {
-    const start = parseInt(e.startDate.substring(0, 4));
-    const end = e.endDate ? parseInt(e.endDate.substring(0, 4)) : new Date().getFullYear();
-    return acc + (end - start);
-  }, 0)}+ years
+- Years Experience: ${profile.experience.length} roles, ${computeYearsExperience(profile.experience)}+ years
 
 INSTRUCTIONS:
 1. Write 3-5 sentences highlighting the most relevant experience for THIS specific job
@@ -252,50 +248,105 @@ INSTRUCTIONS:
 
 Return JSON: { "summary": "string" }`;
 }
+export function computeYearsExperience(experience: ExperienceEntry[]): number {
+  const intervals: Array<{ start: number; end: number }> = [];
+  const now = new Date().getFullYear();
+
+  for (const exp of experience) {
+    const start = parseInt(exp.startDate.substring(0, 4), 10);
+    const endStr = exp.endDate ?? (exp.isCurrent ? String(now) : exp.startDate);
+    const end = parseInt(String(endStr).substring(0, 4), 10);
+    if (Number.isNaN(start) || Number.isNaN(end) || end < start) continue;
+    intervals.push({ start, end });
+  }
+
+  if (intervals.length === 0) return 0;
+
+  intervals.sort((a, b) => a.start - b.start);
+  const merged: Array<{ start: number; end: number }> = [intervals[0]!];
+  for (let i = 1; i < intervals.length; i++) {
+    const last = merged[merged.length - 1]!;
+    const cur = intervals[i]!;
+    if (cur.start <= last.end) {
+      last.end = Math.max(last.end, cur.end);
+    } else {
+      merged.push(cur);
+    }
+  }
+
+  let total = 0;
+  for (const m of merged) {
+    total += m.end - m.start;
+  }
+  return total;
+}
 
 
 export async function tailorResume(
   profile: CandidateProfile,
-  job: JobDescription
+  job: JobDescription,
+  llm: LLMClient,
+  opts?: { maxTokens?: number; temperature?: number }
 ): Promise<TailoredResume> {
   const jobDescriptionHash = hashString(`${job.title}|${job.company}|${job.description}`);
 
+  const maxTokens = opts?.maxTokens ?? 4096;
+
+  const emptyLLMResponse = <T>(items: T[]): LLMResponse<{ items: T[] }> => ({
+    data: { items },
+    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0 },
+    model: '',
+    tier: 'smart',
+  });
+
+  const educationSkipped = profile.education.length === 0;
+  const projectsSkipped = profile.projects.length === 0;
+
   const [experienceResult, educationResult, projectsResult, skillsResult, summaryResult] =
     await Promise.all([
-      llmSmartCall({
-        schema: z.array(TailoredExperienceEntrySchema),
+      llm.call<{ items: TailoredExperienceEntry[] }>({
+        schema: z.object({ items: z.array(TailoredExperienceEntrySchema) }),
+        responseFormat: 'json_object',
         systemPrompt:
-          'You are an expert resume writer. Select and tailor experience entries for a targeted resume. Never invent facts. Only reword and select from provided data. Return a JSON array [ ... ] of experience entries, NOT a single object.',
+          'You are an expert resume writer. Select and tailor experience entries for a targeted resume. Never invent facts. Only reword and select from provided data. Return a JSON object with an "items" array of experience entries.',
         userPrompt: buildExperiencePrompt(profile, job),
         temperature: 0.2,
-        maxTokens: 4096,
+        maxTokens,
       }),
-      llmSmartCall({
-        schema: z.array(TailoredEducationEntrySchema),
-        systemPrompt:
-          'You are an expert resume writer. Select and score education entries for a targeted resume. Never invent facts. Return a JSON array [ ... ] of education entries, NOT a single object.',
-        userPrompt: buildEducationPrompt(profile, job),
-        temperature: 0.1,
-        maxTokens: 3000,
-      }),
-      llmSmartCall({
-        schema: z.array(TailoredProjectEntrySchema),
-        systemPrompt:
-          'You are an expert resume writer. Select and score project entries for a targeted resume. Never invent facts. Return a JSON array [ ... ] of project entries, NOT a single object.',
-        userPrompt: buildProjectsPrompt(profile, job),
-        temperature: 0.1,
-        maxTokens: 3000,
-      }),
-      llmSmartCall({
+      educationSkipped
+        ? Promise.resolve(emptyLLMResponse<TailoredEducationEntry>([]))
+        : llm.call<{ items: TailoredEducationEntry[] }>({
+            schema: z.object({ items: z.array(TailoredEducationEntrySchema) }),
+            responseFormat: 'json_object',
+            systemPrompt:
+              'You are an expert resume writer. Select and score education entries for a targeted resume. Never invent facts. Return a JSON object with an "items" array of education entries.',
+            userPrompt: buildEducationPrompt(profile, job),
+            temperature: 0.1,
+            maxTokens,
+          }),
+      projectsSkipped
+        ? Promise.resolve(emptyLLMResponse<TailoredProjectEntry>([]))
+        : llm.call<{ items: TailoredProjectEntry[] }>({
+            schema: z.object({ items: z.array(TailoredProjectEntrySchema) }),
+            responseFormat: 'json_object',
+            systemPrompt:
+              'You are an expert resume writer. Select and score project entries for a targeted resume. Never invent facts. Return a JSON object with an "items" array of project entries.',
+            userPrompt: buildProjectsPrompt(profile, job),
+            temperature: 0.1,
+            maxTokens,
+          }),
+      llm.call<TailoredSkills>({
         schema: TailoredSkillsSchema,
+        responseFormat: 'json_object',
         systemPrompt:
           'You are an expert resume writer. Select and prioritize skills for a targeted resume. Never add skills not in the CV. Return a JSON object.',
         userPrompt: buildSkillsPrompt(profile, job),
         temperature: 0.1,
-        maxTokens: 3000,
+        maxTokens,
       }),
-      llmSmartCall({
+      llm.call<{ summary: string }>({
         schema: z.object({ summary: z.string().min(50).max(1000) }),
+        responseFormat: 'json_object',
         systemPrompt:
           'You are an expert resume writer. Write a tailored professional summary. Never invent facts or skills. Keep the summary under 500 characters total. Return JSON: { "summary": "string" }.',
         userPrompt: buildSummaryPrompt(profile, job),
@@ -336,7 +387,7 @@ export async function tailorResume(
       workAuthorization: profile.contact.workAuthorization,
     },
     summary: summaryResult.data.summary.slice(0, 500),
-    experience: experienceResult.data.map((e) => ({
+    experience: experienceResult.data.items.map((e) => ({
       ...e,
       companyLocation: e.companyLocation ?? undefined,
       endDate: e.endDate ?? undefined,
@@ -345,14 +396,14 @@ export async function tailorResume(
       technologies: e.technologies ?? [],
       relevanceScore: e.relevanceScore ?? 50,
     })),
-    education: educationResult.data.map((e) => ({
+    education: educationResult.data.items.map((e) => ({
       ...e,
       location: e.location ?? undefined,
       endDate: e.endDate ?? undefined,
       thesis: e.thesis ?? undefined,
       relevanceScore: e.relevanceScore ?? 50,
     })),
-    projects: projectsResult.data.map((p) => {
+    projects: projectsResult.data.items.map((p) => {
       const url = p.url ? String(p.url).trim() : undefined;
       const urlValid = url ? /^https?:\/\//i.test(url) : true;
       return {

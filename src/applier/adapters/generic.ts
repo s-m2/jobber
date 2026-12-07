@@ -8,7 +8,7 @@ import type { AtsAdapter } from './types.js';
 import { runFormEngine } from '../form-engine.js';
 import { scanSnapshotForBlockers } from '../safety.js';
 import { createCamofoxClient } from '../camofox-client.js';
-import { llmSmartCall } from '../../core/llm.js';
+import { type LLMClient } from '../../core/llm.js';
 
 
 const GenericFormAnalysisSchema = z.object({
@@ -162,7 +162,7 @@ export class GenericAdapter implements AtsAdapter {
 
         let analysis: GenericFormAnalysis;
         try {
-          analysis = await this.analyzeForm(snapshot, formResult, ctx.profile, ctx.preferences);
+          analysis = await this.analyzeForm(snapshot, formResult, ctx.profile, ctx.preferences, ctx.llm);
         } catch (error) {
           analysis = {
             isMultiStepAccountCreation: false,
@@ -321,7 +321,8 @@ export class GenericAdapter implements AtsAdapter {
     snapshot: { elements: Array<{ ref: string; role: string; name: string; value?: string; type?: string; required?: boolean; options?: string[] }> },
     formResult: { mappings: Array<{ fieldRef: string; fieldLabel: string; answer: string; resolved: boolean; source: string }>; pendingQuestions: PendingQuestion[]; fullyResolved: boolean },
     profile: { contact: { fullName?: string | null; email?: string | null; phone?: string | null; location?: string | null; citizenship?: string[]; workAuthorization?: { us?: string[]; eu?: string[] } } },
-    preferences: { qaMemory: Array<{ question: string; answer: string }> }
+    preferences: { qaMemory: Array<{ question: string; answer: string }> },
+    llm: LLMClient
   ): Promise<GenericFormAnalysis> {
     const unresolvedFields = formResult.pendingQuestions
       .map((p) => `  - ref=${p.fieldRef} label="${p.fieldLabel}" type=${p.fieldType} required=${p.required}`)
@@ -362,8 +363,9 @@ ${snapshotToText(snapshot)}
 
 Return JSON with: isMultiStepAccountCreation, isCaptcha, isLoginWall, confidence (0-100), reason, fieldAnswers (array of {fieldRef, answer}), submitButtonRef (optional).`;
 
-    const response = await llmSmartCall({
+    const response = await llm.call({
       schema: GenericFormAnalysisSchema,
+      responseFormat: 'json_object',
       systemPrompt,
       userPrompt: 'Analyze this application form and return your assessment as JSON.',
     });
