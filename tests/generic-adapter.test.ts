@@ -38,12 +38,14 @@ vi.mock('../src/core/llm.js', () => ({
 
 import { GenericAdapter, genericAdapter } from '../src/applier/adapters/generic.js';
 import type { ApplyContext, CandidateProfile, Preferences } from '../src/applier/types.js';
+import type { LLMClient } from '../src/core/llm.js';
 
 // ---------------------------------------------------------------------------
 // Test fixtures
 // ---------------------------------------------------------------------------
 
 function makeCtx(overrides: Partial<ApplyContext> = {}): ApplyContext {
+  const mockLlm = { call: vi.fn() } as unknown as LLMClient;
   const base: ApplyContext = {
     workspaceId: 'ws-1',
     jobId: 'job-1',
@@ -63,6 +65,7 @@ function makeCtx(overrides: Partial<ApplyContext> = {}): ApplyContext {
       },
     } as unknown as CandidateProfile,
     preferences: { qaMemory: [] } as unknown as Preferences,
+    llm: mockLlm,
     qaMemory: [],
   };
   return { ...base, ...overrides };

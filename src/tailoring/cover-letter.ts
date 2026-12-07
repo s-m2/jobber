@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { llmSmartCall } from '../core/llm.js';
+import { type LLMClient } from '../core/llm.js';
 import type { CandidateProfile } from '../core/profile-parser.js';
 import type { JobDescription } from './resume-tailor.js';
 
@@ -111,16 +111,17 @@ Return JSON: { "markdown": "string" }`;
 }
 
 
-export async function generateCoverLetter(options: CoverLetterOptions): Promise<CoverLetter> {
+export async function generateCoverLetter(options: CoverLetterOptions, llm: LLMClient): Promise<CoverLetter> {
   const jobDescriptionHash = hashString(`${options.job.title}|${options.job.company}|${options.job.description}`);
 
-  const result = await llmSmartCall({
+  const result = await llm.call<{ markdown: string }>({
     schema: z.object({ markdown: z.string().min(100).max(2000) }),
+    responseFormat: 'json_object',
     systemPrompt:
-      'You are an expert cover letter writer. Write grounded, tailored cover letters that only reference facts from the candidate\'s CV. Never invent skills, experiences, or achievements.',
+      'You are an expert cover letter writer. Write grounded, tailored cover letters that only reference facts from the candidate\'s CV. Never invent skills, experiences, or achievements. Return a JSON object with a "markdown" string.',
     userPrompt: buildCoverLetterPrompt(options),
     temperature: 0.4,
-    maxTokens: 1000,
+    maxTokens: 4096,
   });
 
   const coverLetter: CoverLetter = {

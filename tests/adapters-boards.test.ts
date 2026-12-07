@@ -14,6 +14,7 @@ import type {
 } from '../src/applier/types.js';
 import type { CandidateProfile } from '../src/core/profile-parser.js';
 import type { Preferences } from '../src/core/config.js';
+import type { LLMClient } from '../src/core/llm.js';
 import { JustJoinAdapter } from '../src/applier/adapters/justjoin.js';
 import { NoFluffJobsAdapter } from '../src/applier/adapters/nofluffjobs.js';
 import { DiceAdapter } from '../src/applier/adapters/dice.js';
@@ -55,6 +56,7 @@ const emptyPrefs: Preferences = {
 };
 
 function makeContext(overrides: Partial<ApplyContext> = {}): ApplyContext {
+  const mockLlm = { call: vi.fn() } as unknown as LLMClient;
   return {
     workspaceId: 'test-ws',
     jobId: 'job-1',
@@ -65,6 +67,7 @@ function makeContext(overrides: Partial<ApplyContext> = {}): ApplyContext {
     dryRun: true,
     profile: { contact } as unknown as CandidateProfile,
     preferences: emptyPrefs,
+    llm: mockLlm,
     qaMemory,
     ...overrides,
   };

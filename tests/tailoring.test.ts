@@ -40,7 +40,7 @@ import {
   type CoverLetter,
 } from '../src/tailoring/cover-letter.js';
 import { parseCV, resetProfileCache, type CandidateProfile } from '../src/core/profile-parser.js';
-import { resetLLMClient } from '../src/core/llm.js';
+import { resetLLMClient, LLMClient } from '../src/core/llm.js';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '..');
@@ -68,6 +68,13 @@ const MOCK_JOB_MISMATCH: JobDescription = {
   remotePolicy: 'onsite',
 };
 
+// Mock LLM client instance (OpenAI is mocked in this file, so new LLMClient() uses mockCreate).
+let mockLlm: LLMClient;
+function getMockLlm(): LLMClient {
+  if (!mockLlm) mockLlm = new LLMClient();
+  return mockLlm;
+}
+
 // Test profile
 let testProfile: CandidateProfile;
 
@@ -80,7 +87,8 @@ function setupLLMMocks() {
       return Promise.resolve({
         choices: [{
           message: {
-            content: JSON.stringify([
+            content: JSON.stringify({
+              items: [
               {
                 title: 'Staff Software Engineer',
                 company: 'Acme FinTech Inc.',
@@ -110,7 +118,8 @@ function setupLLMMocks() {
                 technologies: ['TypeScript', 'React', 'Redux', 'Node.js', 'PostgreSQL', 'Docker', 'GCP'],
                 relevanceScore: 85,
               },
-            ]),
+            ],
+          }),
           },
         }],
         usage: { prompt_tokens: 500, completion_tokens: 300, total_tokens: 800 },
@@ -122,26 +131,28 @@ function setupLLMMocks() {
       return Promise.resolve({
         choices: [{
           message: {
-            content: JSON.stringify([
-              {
-                degree: 'Master of Science in Computer Science',
-                institution: 'Jagiellonian University',
-                location: 'Krakow, Poland',
-                startDate: '2014',
-                endDate: '2016',
-                thesis: 'Distributed Consensus in Byzantine Environments',
-                relevanceScore: 90,
-              },
-              {
-                degree: 'Bachelor of Science in Computer Science',
-                institution: 'Jagiellonian University',
-                location: 'Krakow, Poland',
-                startDate: '2011',
-                endDate: '2014',
-                thesis: undefined,
-                relevanceScore: 80,
-              },
-            ]),
+            content: JSON.stringify({
+              items: [
+                {
+                  degree: 'Master of Science in Computer Science',
+                  institution: 'Jagiellonian University',
+                  location: 'Krakow, Poland',
+                  startDate: '2014',
+                  endDate: '2016',
+                  thesis: 'Distributed Consensus in Byzantine Environments',
+                  relevanceScore: 90,
+                },
+                {
+                  degree: 'Bachelor of Science in Computer Science',
+                  institution: 'Jagiellonian University',
+                  location: 'Krakow, Poland',
+                  startDate: '2011',
+                  endDate: '2014',
+                  thesis: undefined,
+                  relevanceScore: 80,
+                },
+              ],
+            }),
           },
         }],
         usage: { prompt_tokens: 200, completion_tokens: 150, total_tokens: 350 },
@@ -153,15 +164,17 @@ function setupLLMMocks() {
       return Promise.resolve({
         choices: [{
           message: {
-            content: JSON.stringify([
-              {
-                name: 'Open Source: typst-resume',
-                description: 'CLI tool to generate ATS-friendly PDF resumes from structured JSON using Typst. 500+ stars on GitHub.',
-                technologies: ['TypeScript', 'Typst', 'Node.js'],
-                url: 'https://github.com/jankowalski/typst-resume',
-                relevanceScore: 85,
-              },
-            ]),
+            content: JSON.stringify({
+              items: [
+                {
+                  name: 'Open Source: typst-resume',
+                  description: 'CLI tool to generate ATS-friendly PDF resumes from structured JSON using Typst. 500+ stars on GitHub.',
+                  technologies: ['TypeScript', 'Typst', 'Node.js'],
+                  url: 'https://github.com/jankowalski/typst-resume',
+                  relevanceScore: 85,
+                },
+              ],
+            }),
           },
         }],
         usage: { prompt_tokens: 200, completion_tokens: 150, total_tokens: 350 },
@@ -266,7 +279,7 @@ describe('Resume Tailoring (with LLM mock)', () => {
   });
 
   it('should tailor resume for a matching job', async () => {
-    const tailored = await tailorResume(testProfile, MOCK_JOB);
+    const tailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
     
     expect(tailored).toBeDefined();
     expect(tailored.contact.fullName).toBe(testProfile.contact.fullName);
@@ -282,7 +295,7 @@ describe('Resume Tailoring (with LLM mock)', () => {
   });
 
   it('should preserve contact info exactly', async () => {
-    const tailored = await tailorResume(testProfile, MOCK_JOB);
+    const tailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
     
     expect(tailored.contact.fullName).toBe(testProfile.contact.fullName);
     expect(tailored.contact.email).toBe(testProfile.contact.email);
@@ -295,7 +308,7 @@ describe('Resume Tailoring (with LLM mock)', () => {
   });
 
   it('should only include experience from CV', async () => {
-    const tailored = await tailorResume(testProfile, MOCK_JOB);
+    const tailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
     
     const cvEmployers = new Set(testProfile.experience.map(e => e.company));
     for (const exp of tailored.experience) {
@@ -304,7 +317,7 @@ describe('Resume Tailoring (with LLM mock)', () => {
   });
 
   it('should only include skills from CV', async () => {
-    const tailored = await tailorResume(testProfile, MOCK_JOB);
+    const tailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
     
     const cvSkills = new Set([
       ...testProfile.skills.languages,
@@ -325,7 +338,7 @@ describe('Resume Tailoring (with LLM mock)', () => {
   });
 
   it('should assign relevance scores to experience entries', async () => {
-    const tailored = await tailorResume(testProfile, MOCK_JOB);
+    const tailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
     
     for (const exp of tailored.experience) {
       expect(exp.relevanceScore).toBeDefined();
@@ -335,7 +348,7 @@ describe('Resume Tailoring (with LLM mock)', () => {
   });
 
   it('should preserve original dates and titles exactly', async () => {
-    const tailored = await tailorResume(testProfile, MOCK_JOB);
+    const tailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
     
     for (const tailoredExp of tailored.experience) {
       const originalExp = testProfile.experience.find(e => e.company === tailoredExp.company);
@@ -353,7 +366,7 @@ describe('Fact Verifier - Deterministic Checks (no LLM)', () => {
 
   beforeEach(async () => {
     setupLLMMocks();
-    validTailored = await tailorResume(testProfile, MOCK_JOB);
+    validTailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
   });
 
   it('should pass verification for a valid tailored resume', () => {
@@ -512,7 +525,7 @@ describe('Fact Verifier - Full Verification (with LLM skip)', () => {
   });
 
   it('should run full verification without throwing', async () => {
-    const tailored = await tailorResume(testProfile, MOCK_JOB);
+    const tailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
     
     const result = await verifyTailoredResume({ profile: testProfile, tailoredResume: tailored }, { skipLLM: true });
     
@@ -527,7 +540,7 @@ describe('Typst Renderer', () => {
 
   beforeEach(async () => {
     setupLLMMocks();
-    validTailored = await tailorResume(testProfile, MOCK_JOB);
+    validTailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
   });
 
   it('should render .typ file in dry-run mode', async () => {
@@ -616,7 +629,7 @@ describe('Cover Letter Generation (with LLM mock)', () => {
       job: MOCK_JOB,
       tone: 'professional',
       length: 'medium',
-    });
+    }, getMockLlm());
     
     expect(coverLetter).toBeDefined();
     expect(coverLetter.markdown).toBeDefined();
@@ -630,7 +643,7 @@ describe('Cover Letter Generation (with LLM mock)', () => {
     const coverLetter = await generateCoverLetter({
       profile: testProfile,
       job: MOCK_JOB,
-    });
+    }, getMockLlm());
     
     expect(coverLetter.markdown).toContain(testProfile.contact.fullName);
     expect(coverLetter.markdown).toContain(MOCK_JOB.company);
@@ -641,7 +654,7 @@ describe('Cover Letter Generation (with LLM mock)', () => {
     const coverLetter = await generateCoverLetter({
       profile: testProfile,
       job: MOCK_JOB,
-    });
+    }, getMockLlm());
     
     // Should mention at least one real employer from CV
     const mentionsRealEmployer = testProfile.experience.some(e => 
@@ -654,7 +667,7 @@ describe('Cover Letter Generation (with LLM mock)', () => {
     const coverLetter = await generateCoverLetter({
       profile: testProfile,
       job: MOCK_JOB,
-    });
+    }, getMockLlm());
     
     const verification = verifyCoverLetter(coverLetter, testProfile);
     expect(verification.passed).toBe(true);
@@ -668,13 +681,13 @@ describe('Cover Letter Generation (with LLM mock)', () => {
       profile: testProfile,
       job: MOCK_JOB,
       tone: 'professional',
-    });
+    }, getMockLlm());
     
     const enthusiastic = await generateCoverLetter({
       profile: testProfile,
       job: MOCK_JOB,
       tone: 'enthusiastic',
-    });
+    }, getMockLlm());
     
     // Both should be valid
     expect(formal.markdown.length).toBeGreaterThan(50);
@@ -688,13 +701,13 @@ describe('Cover Letter Generation (with LLM mock)', () => {
       profile: testProfile,
       job: MOCK_JOB,
       length: 'short',
-    });
+    }, getMockLlm());
     
     const long = await generateCoverLetter({
       profile: testProfile,
       job: MOCK_JOB,
       length: 'long',
-    });
+    }, getMockLlm());
     
     expect(short.markdown.length).toBeGreaterThan(50);
     expect(long.markdown.length).toBeGreaterThan(50);
@@ -711,7 +724,7 @@ describe('End-to-End Integration', () => {
     expect(testProfile).toBeDefined();
     
     // 2. Tailor
-    const tailored = await tailorResume(testProfile, MOCK_JOB);
+    const tailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
     expect(tailored).toBeDefined();
     
     // 3. Verify
@@ -733,7 +746,7 @@ describe('End-to-End Integration', () => {
     const coverLetter = await generateCoverLetter({
       profile: testProfile,
       job: MOCK_JOB,
-    });
+    }, getMockLlm());
     expect(coverLetter.markdown.length).toBeGreaterThan(100);
     
     // 6. Verify cover letter
@@ -742,7 +755,7 @@ describe('End-to-End Integration', () => {
   });
 
   it('should produce valid PDF in full pipeline', async () => {
-    const tailored = await tailorResume(testProfile, MOCK_JOB);
+    const tailored = await tailorResume(testProfile, MOCK_JOB, getMockLlm());
     
     const renderResult = await renderResume({
       jobId: 'e2e-pdf-test',

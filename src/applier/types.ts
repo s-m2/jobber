@@ -1,5 +1,6 @@
 
 import type { z } from 'zod';
+import type { LLMClient } from '../core/llm.js';
 import type { CandidateProfile } from '../core/profile-parser.js';
 import type { Preferences, QAMemoryItemSchema } from '../core/config.js';
 import type { QAMemory } from '../core/db/schema.js';
@@ -79,7 +80,8 @@ export interface ApplyContext {
   dryRun: boolean;
   profile: CandidateProfile;
   preferences: Preferences;
-  
+  llm: LLMClient;
+
   qaMemory: QAMemoryItem[];
 }
 

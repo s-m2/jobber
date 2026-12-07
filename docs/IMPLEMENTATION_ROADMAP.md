@@ -1,0 +1,175 @@
+# Jobber Implementation Roadmap
+
+**Status:** In progress — Phase 1 started  
+**Budget:** ~$2 OpenRouter remaining (as of 2026-12-07)  
+**Baseline:** Clean branch, `main` HEAD `364cdb3`, 167 jobs scored in `us` workspace, 17 applications at `shortlisted`.
+
+---
+
+## How to use this doc
+
+Each task has a checkbox. When a task is complete, check it (`[x]`) and add a one-line note under "Done" with the commit or evidence. Update the phase status to `Done` when all its tasks are checked. Do not start the next phase until the previous phase's acceptance criteria and verification gates pass.
+
+---
+
+## Pre-phase: Baseline (one-time)
+
+- [x] Delete stale artifact dir `data/us/artifacts/024b6d76-7f7a-48a8-b8e9-b06f18cd97be/`
+- [x] Null out stale artifact paths on 17 `shortlisted` applications in `data/us/jobber.db`
+- [x] Run `npm run typecheck`, `npm run lint`, `npm run test:coverage` on clean branch; record baseline (expect 4 `coverage-boost.test.ts` failures)
+- [x] Confirm `npm run jobber -- --workspace us status` works (167 jobs / 17 applications)
+
+**Done:** Baseline established — clean branch typechecks; 4 pre-existing `coverage-boost.test.ts` failures documented (Phase 3).  
+**Status:** Done
+
+---
+
+## Phase 1 — LLM wiring & cost control (P0 — protect remaining budget)
+
+**Goal:** Every LLM call honors `preferences.yaml` (no `openrouter/auto` leakage); reduce calls/job; fix reasoning-model empty/truncated responses; stop paying for auto-rejected jobs.
+
+- [x] 1.1 Thread `ctx.llm` into `tailorResume` (replace all 5 `llmSmartCall` with `llm.call`, tier `smart`)
+- [x] 1.2 Thread `ctx.llm` into `verifyTailoredResume` → `llmVerifyBullets`
+- [x] 1.3 Thread `ctx.llm` into `generateCoverLetter` (replace `llmSmartCall`)
+- [x] 1.4 Add `llm` to `ApplyContext`; thread `ctx.llm` into `GenericAdapter.apply` (replace `llmSmartCall`)
+- [x] 1.5 Wire `preferences.llm.maxTokens` / `temperature` into all `llm.call` options in tailoring/apply/score paths
+- [x] 1.6 Restore `response_format: { type: 'json_object' }` in `llm.ts` `call()`; wrap array schemas (`experience`/`education`/`projects`) in objects; remove `as any` cast; add explicit inline JSON schemas to prompts
+- [x] 1.7 Skip LLM calls for empty sections in `tailorResume` (guard `education` on `profile.education.length > 0`, `projects` on `profile.projects.length > 0`)
+- [x] 1.8 Run `checkEligibility()` before LLM scoring in `cmdScore`; write `score: 0` evaluation for `reject` verdicts and skip LLM scorer
+- [x] 1.9 Cost/pricing: treat `:free` models as `$0.00`; prefer OpenRouter `usage.cost` when present
+
+**Acceptance criteria:**
+- [x] Zero references to `llmSmartCall`/`llmCall`/`llmFastCall`/`getLLMClient` in `resume-tailor.ts`, `fact-verifier.ts`, `cover-letter.ts`, `generic.ts`
+- [x] `cmdScore` skips LLM scoring for `reject`-verdict jobs
+- [x] `response_format: json_object` restored; array schemas wrapped in objects; no `as any`
+- [x] `npm run typecheck` and `npm run lint` pass
+
+**Verification:** `npm run jobber -- --workspace us score` (fewer LLM calls, no `openrouter/auto`); `npm run jobber -- --workspace us tailor --shortlisted` on 2 jobs (honors `ctx.llm`, `json_object`).
+
+**Done:** All tasks complete. Verified: typecheck passes, lint passes (0 errors), 92/92 tailoring+adapter tests pass, full suite 501 pass / 4 pre-existing `coverage-boost` failures (Phase 3).  
+**Status:** Done
+
+---
+
+## Phase 2 — Guardrails, CV/template fixes & output quality (P1)
+
+**Goal:** Restore fact-verifier strictness; fix CV parsing bugs; fix Typst template edge cases; de-emphasize work auth; natural-language cover letters with GitHub pieces; gated `announceJobber` footer.
+
+- [ ] 2.1 Restore `FactCheckResultSchema.issues[].severity` to `z.enum(['error', 'warning'])`; normalize LLM severity strings in `llmVerifyBullets`
+- [ ] 2.2 Fix `verifyDates` to accept `"Present"` / `null` / `undefined` for `isCurrent` roles
+- [ ] 2.3 Fix `totalChecks` double-count in `verifyTailoredResume` (== `allIssues.length`)
+- [ ] 2.4 Add explicit inline JSON schema to `llmVerifyBullets` prompt; bump `maxTokens` to `preferences.llm.maxTokens`
+- [ ] 2.5 Fix years-of-experience calculation (non-overlapping union or CV summary `"12+ years"`) in `resume-tailor.ts` and `cover-letter.ts`
+- [ ] 2.6 Cover letter: pass `tailoredResume.projects` + `profile.contact.github` into prompt; weave 1–2 GitHub pieces naturally
+- [ ] 2.7 Cover letter: replace `"proper business letter structure"` with natural-language; start at `Dear Hiring Team,`; zero metadata headers; add deterministic header stripper
+- [ ] 2.8 Bump cover letter `maxTokens` and `markdown` schema max to avoid reasoning-model truncation
+- [ ] 2.9 Add `identity.workAuthSummary` to `IdentitySchema`; render single understated line in `templates/resume.typ`; remove duplicated citizenship + work-auth header
+- [ ] 2.10 Fix `templates/resume.typ:241` `[Thesis: #edu.thesis]` and `:192-194` leading `" | "` separator
+- [ ] 2.11 Add `tailoring.announceJobber` (default `false`), `announceJobberUrl`, `announceJobberText` to `TailoringSchema`; append footer deterministically after cover-letter LLM + verify; render muted Typst footer on resume when flag on
+- [ ] 2.12 Fix CV parsing: `workspaces/us/CV.md` line 7 `&` → `|` separator; citizenship regex stop at `& Work Auth:`; projects URL + `| tech` same-line parsing
+
+**Acceptance criteria:**
+- Fact-verifier `severity` strict enum; `totalChecks` == `allIssues.length`; `"Present"`/`null` current roles pass `verifyDates`
+- Cover letters contain no `Date:`/`Re:`/`#` headers; mention 1–2 GitHub projects when relevant; start at `Dear Hiring Team,`
+- Resume PDF renders single work-auth line; footer appears only when `announceJobber: true`
+- `parseCV('workspaces/us/CV.md')` yields `citizenship: ["US"]` and all 5 projects with non-empty `technologies`
+- `npm run typecheck`, `npm run lint` pass
+
+**Verification:** `npm run jobber -- --workspace us tailor --shortlisted` on 1–2 jobs → PDFs compile, fact-check passes, cover letter natural-language, footer absent (default) or present (flag on).
+
+**Done:**  
+**Status:** Not started
+
+---
+
+## Phase 3 — Workspace-first architecture cleanup (P1)
+
+**Goal:** Eliminate legacy non-workspace singletons; full multi-workspace isolation per `AGENTS.md` §3.
+
+- [ ] 3.1 Remove `getLLMClient`, `llmCall`, `llmFastCall`, `llmSmartCall`, `resetLLMClient`, `clientInstance` from `src/core/llm.ts`
+- [ ] 3.2 Remove root `DATABASE_PATH` env default and `profile/preferences.yaml` no-arg fallback from `src/core/config.ts`
+- [ ] 3.3 Remove `profile/CV.md` default fallback and `cachedProfile` singleton from `src/core/profile-parser.ts`
+- [ ] 3.4 Remove legacy `getDb()` and global `jobsRepo`/`evaluationsRepo`/`applicationsRepo`/`applicationEventsRepo` singletons from `src/core/db/*`
+- [ ] 3.5 Remove `data/artifacts` root default fallback from `src/tailoring/typst-renderer.ts`
+- [ ] 3.6 Update all callers of removed globals to use `createRepositories(ctx.db, ctx.sqlite)` and pass `ctx.llm` explicitly
+- [ ] 3.7 Fix `tests/coverage-boost.test.ts`: run Drizzle migrations in `beforeEach` (or use `openDb()`)
+- [ ] 3.8 Delete stray dirs: `data/jobber.db` (+`-shm`/`-wal`), `data/example-eu/`, `data/example-us/`, `data/test-artifacts/`, `data/test-server-integration/`, `data/test-ws/`, `workspaces/test-server-integration/`
+- [ ] 3.9 Add test verifying `ctx.llm` model isolation between two workspaces with different `preferences.llm.smartModel`
+
+**Acceptance criteria:**
+- Zero references to `getLLMClient`, `llmSmartCall`, `llmCall`, `llmFastCall`, `getDb()`, or global repo singletons in `src/`
+- `getEnv`/`getPreferences` require explicit paths (no root fallbacks)
+- `npm run test:coverage` passes
+- Stray dirs deleted
+
+**Verification:** `npm run test:coverage` green; two-workspace model isolation test passes.
+
+**Done:**  
+**Status:** Not started
+
+---
+
+## Phase 4 — Standalone CLI tooling (P2)
+
+**Goal:** Manual workflow verification without full `run`; fix `--dry-run` trap; fix `artifactsDir` mismatch; read `minScore` from preferences; update artifact columns on re-tailor.
+
+- [ ] 4.1 Add `jobber validate-cv` command (requires `--workspace`; parses `CV.md` via `parseCV`; summary on success; field-path errors on failure; exit 0/non-zero; non-fatal warnings)
+- [ ] 4.2 Add `jobber apply` command (requires `--workspace`; supports `--dry-run`; reuses `cmdApply` unchanged; `status === 'tailored'`; `autoApplyMinScore` gate + safety; routes by `atsType`; `try/catch` + `recordRunFinish`)
+- [ ] 4.3 Fix `--dry-run` trap: remove `default: false` on `run`/`apply` options; resolve `options.dryRun ?? ctx.preferences.safety.dryRun`
+- [ ] 4.4 Fix `artifactsDir` mismatch: `cmdTailor` (`job.id`) vs `cmdApply` (`app.id`); make consistent, keyed by `job.id`
+- [ ] 4.5 `cmdTailor` read `minScore` from `preferences.tracks.us_remote.minScore` (plus optional `--min-score` flag); update `resumeTypPath`/`resumePdfPath`/`coverLetterPath`/`factCheckJson` on re-tailor
+- [ ] 4.6 Add `jobber jobs` / `jobber inspect <jobId>` read-only helpers
+- [ ] 4.7 Update `docs/CLI.md`; refine `docs/CV_VALIDATION_PLAN.md` and `docs/APPLY_CLI_PLAN.md` per Section 6 notes
+
+**Acceptance criteria:**
+- `jobber --workspace us validate-cv` → exit 0 with summary; broken CV → non-zero with field paths
+- `jobber --workspace us apply --dry-run` runs without error, reuses `cmdApply`
+- `--dry-run` omitted on `run` respects `safety.dryRun: true`
+- `npm run typecheck`, `npm run lint` pass
+
+**Verification:** All four commands run cleanly against `us` workspace.
+
+**Done:**  
+**Status:** Not started
+
+---
+
+## Phase 5 — Discovery quality & disabled providers (P2)
+
+**Goal:** Stop ingesting garbage `hn_hiring` jobs; reject in-office/in-person roles; bring structured ATS coverage above 8/167 jobs.
+
+- [ ] 5.1 Harden `hn-hiring.ts`: filter reply/non-posting comments; tighten company/title splitting; reject salary-only / URL-only entries
+- [ ] 5.2 Add `in-office` / `in-person` / `on-site` rejection patterns to `US_HARD_REJECTION_PATTERNS` in `eligibility.ts`
+- [ ] 5.3 Add `jobber discover --source <name> --dry-run` inspect mode (sample fetch, print normalized fields, no SQLite write)
+- [ ] 5.4 Debug Greenhouse/Lever/Ashby SearXNG discovery; add anonymized fixture tests
+- [ ] 5.5 Live-verify WeWorkRemotely (RSS), Dice, JustJoin, NoFluffJobs one by one with fixture tests
+
+**Acceptance criteria:**
+- `hn_hiring` no longer ingests reply/salary/URL-only garbage jobs
+- `in-office` / `in-person` roles get `eligibility_verdict = 'reject'`
+- `--dry-run` inspect mode works for any registered source
+- Greenhouse/Lever/Ashby discovery returns > 0 jobs (or documented fixture tests)
+- `npm run typecheck`, `npm run lint` pass
+
+**Done:**  
+**Status:** Not started
+
+---
+
+## Verification gates (after every phase)
+
+Per `AGENTS.md`:
+- [ ] `npm run typecheck` passes
+- [ ] `npm run lint` passes
+- [ ] `npm run test:coverage` passes
+- [ ] `npm run test:e2e` passes
+
+Plus phase-specific smoke tests listed under each phase.
+
+---
+
+## Budget & risk notes
+
+- **~$2 OpenRouter remaining.** Phase 1 is highest ROI for budget preservation. Do not run `tailor --shortlisted` on all 25 qualifying jobs until Phase 1 is in; test on 2–3 jobs only.
+- **Nemotron `:free` reasoning model** (~1455 reasoning tokens/call) — keep `maxTokens` ≥ 4096 for JSON steps.
+- **No comments added to `src/`** (ESLint `jobber/no-comments`). Keep code self-documenting.

@@ -247,16 +247,41 @@ async function cmdScore(
 
     const scorer = createScorer(ctx);
 
-    console.log(`Scoring ${jobsList.length} job(s)...`);
-    const results = await scorer.scoreBatch(jobsList, ctx.preferences);
+    const eligibilityMap = new Map<string, EligibilityResult>();
+    const eligibleJobs: Job[] = [];
+    const preRejected: string[] = [];
+
+    for (const job of jobsList) {
+      const eligibility = checkEligibility(job, ctx.preferences);
+      eligibilityMap.set(job.id, eligibility);
+      if (eligibility.verdict === 'reject') {
+        preRejected.push(job.id);
+        await repos.evaluationsRepo.upsert({
+          jobId: job.id,
+          eligibilityVerdict: 'reject',
+          disqualificationReasonsJson: JSON.stringify(eligibility.reasons),
+          score: 0,
+          rubricJson: JSON.stringify({}),
+          rationale: 'Skipped LLM scoring: deterministic eligibility reject',
+          evaluatedAt: Date.now(),
+        });
+        continue;
+      }
+      eligibleJobs.push(job);
+    }
+
+    console.log(
+      `Scoring ${eligibleJobs.length} job(s) (${preRejected.length} pre-rejected by eligibility)...`
+    );
+    const results = await scorer.scoreBatch(eligibleJobs, ctx.preferences);
 
     let scored = 0;
     let evaluated = 0;
     const byTrack: Record<string, number> = { us_remote: 0, pl_eu_english: 0 };
 
-    for (const job of jobsList) {
+    for (const job of eligibleJobs) {
       const scoringResult = results.get(job.id)!;
-      const eligibility = checkEligibility(job, ctx.preferences);
+      const eligibility = eligibilityMap.get(job.id)!;
 
       const sr = scoringResult as { tokensUsed?: number; costUsd?: number };
       if (sr.tokensUsed) totalTokens += sr.tokensUsed;
@@ -363,11 +388,14 @@ async function cmdTailor(
           remotePolicy: job.remotePolicy,
         };
 
-        const tailoredResume = await tailorResume(profile, jobDesc);
+        const tailoredResume = await tailorResume(profile, jobDesc, ctx.llm, {
+          maxTokens: ctx.preferences.llm.maxTokens,
+          temperature: ctx.preferences.llm.temperature,
+        });
         totalTokens += tailoredResume.metadata.promptTokens + tailoredResume.metadata.completionTokens;
         totalCost += tailoredResume.metadata.estimatedCostUsd;
 
-        const factCheck = await verifyTailoredResume({ profile, tailoredResume }, { skipLLM: false });
+        const factCheck = await verifyTailoredResume({ profile, tailoredResume }, { skipLLM: false }, ctx.llm);
         if (!factCheck.passed) {
           const errMsg = `Fact check failed for ${job.id}: ${factCheck.issues.filter(i => i.severity === 'error').map(i => i.message).join('; ')}`;
           errors.push(errMsg);
@@ -392,12 +420,15 @@ async function cmdTailor(
         }
         rendered++;
 
-        const coverLetter = await generateCoverLetter({
-          profile,
-          job: jobDesc,
-          tone: 'professional',
-          length: 'medium',
-        });
+        const coverLetter = await generateCoverLetter(
+          {
+            profile,
+            job: jobDesc,
+            tone: 'professional',
+            length: 'medium',
+          },
+          ctx.llm
+        );
         totalTokens += coverLetter.metadata.promptTokens + coverLetter.metadata.completionTokens;
         totalCost += coverLetter.metadata.estimatedCostUsd;
         coverLetters++;
@@ -659,6 +690,7 @@ async function cmdApply(
         dryRun,
         profile,
         preferences: ctx.preferences,
+        llm: ctx.llm,
         qaMemory: qaMemory.map((q) => ({
           question: q.questionPattern,
           answer: q.answer,
