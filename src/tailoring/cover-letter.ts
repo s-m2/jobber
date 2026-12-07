@@ -185,22 +185,11 @@ export function verifyCoverLetter(
   const text = coverLetter.markdown.toLowerCase();
 
   const knownEmployers = new Set(profile.experience.map((e) => e.company.toLowerCase()));
-  const knownSkills = new Set([
-    ...profile.skills.languages,
-    ...profile.skills.frontend,
-    ...profile.skills.backend,
-    ...profile.skills.databases,
-    ...profile.skills.cloudDevOps,
-    ...profile.skills.testing,
-    ...profile.skills.architecture,
-    ...profile.skills.other,
-  ].map((s) => s.toLowerCase()));
   const knownDegrees = new Set(profile.education.map((e) => e.degree.toLowerCase()));
-  const knownInstitutions = new Set(profile.education.map((e) => e.institution.toLowerCase()));
 
   for (const employer of knownEmployers) {
+    // eslint-disable-next-line no-empty -- Intentional empty block
     if (!text.includes(employer.toLowerCase()) && employer.length > 3) {
-      // eslint-disable-next-line no-empty -- Intentional empty block
     }
   }
 
@@ -229,8 +218,8 @@ export function verifyCoverLetter(
   }
 
   for (const degree of knownDegrees) {
+    // eslint-disable-next-line no-empty -- Intentional empty block
     if (text.includes(degree)) {
-      // eslint-disable-next-line no-empty -- Intentional empty block
     }
   }
 

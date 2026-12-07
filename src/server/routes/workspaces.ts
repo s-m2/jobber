@@ -2,17 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { WorkspaceManager, discoverWorkspaces, createWorkspaceContext } from '../../core/workspace.js';
 import { createRepositories } from '../../core/db/repositories.js';
-import { jobs as jobsTable, evaluations, applications, runs } from '../../core/db/schema.js';
-import { eq, sql, and, isNull } from 'drizzle-orm';
+import { jobs as jobsTable, evaluations, type ApplicationStatus } from '../../core/db/schema.js';
+import { eq, sql, and } from 'drizzle-orm';
 import { createReadStream } from 'node:fs';
 import { extname } from 'node:path';
-
-const WorkspaceQuerySchema = z.object({
-  track: z.enum(['us_remote', 'pl_eu_english']).optional(),
-  source: z.string().optional(),
-  limit: z.coerce.number().int().positive().default(50),
-  offset: z.coerce.number().int().nonnegative().default(0),
-});
 
 const JobsQuerySchema = z.object({
   status: z.string().optional(),
@@ -124,7 +117,7 @@ export async function registerWorkspaceRoutes(
       const conditions = [];
 
       if (query.status) {
-        const apps = await repos.applicationsRepo.findAll({ status: query.status as any, limit: 10000 });
+        const apps = await repos.applicationsRepo.findAll({ status: query.status as ApplicationStatus, limit: 10000 });
         const jobIds = apps.map(a => a.jobId);
         if (jobIds.length === 0) {
           return { jobs: [], total: 0, limit: query.limit, offset: query.offset };
@@ -146,7 +139,7 @@ export async function registerWorkspaceRoutes(
       }
 
       if (query.source) {
-        conditions.push(eq(jobsTable.source, query.source as any));
+        conditions.push(eq(jobsTable.source, sql`${query.source}`));
       }
 
       if (query.search) {
@@ -261,7 +254,7 @@ export async function registerWorkspaceRoutes(
       }
 
       const { isValidTransition, getValidNextStatuses } = await import('../../core/db/repositories.js');
-      if (!isValidTransition(application.status, body.status as any)) {
+      if (!isValidTransition(application.status, body.status as ApplicationStatus)) {
         reply.code(400);
         return {
           error: 'Invalid status transition',
@@ -271,7 +264,7 @@ export async function registerWorkspaceRoutes(
         };
       }
 
-      const { application: updatedApp, event } = await repos.applicationsRepo.transitionStatus(id, body.status as any, {
+      const { application: _updatedApp, event } = await repos.applicationsRepo.transitionStatus(id, body.status as ApplicationStatus, {
         source: 'user',
         payload: { notes: body.notes ?? '' },
       });

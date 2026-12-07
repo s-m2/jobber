@@ -131,7 +131,7 @@ export default tseslint.config(
     rules: {
       'jobber/no-comments': 'error',
       '@typescript-eslint/no-unused-vars': [
-        'warn',
+        'error',
         {
           argsIgnorePattern: '^_',
           varsIgnorePattern: '^_',

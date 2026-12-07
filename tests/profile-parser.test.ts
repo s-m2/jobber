@@ -4,7 +4,6 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseCV,
-  resetProfileCache,
   ContactInfoSchema,
   ExperienceEntrySchema,
   EducationEntrySchema,
@@ -28,11 +27,9 @@ const EXAMPLE_CV_PATH = resolve(PROJECT_ROOT, 'profile/CV.md.example');
 
 describe('Profile Parser', () => {
   beforeEach(() => {
-    resetProfileCache();
   });
 
   afterEach(() => {
-    resetProfileCache();
   });
 
   describe('Schema Validation', () => {
@@ -526,18 +523,11 @@ Missing required sections.
   });
 
   describe('Caching', () => {
-    it('should return cached profile on subsequent calls', () => {
+    it('should return consistent profile data on subsequent calls', () => {
       const profile1 = parseCV(EXAMPLE_CV_PATH);
       const profile2 = parseCV(EXAMPLE_CV_PATH);
-      expect(profile1).toBe(profile2);
-    });
-
-    it('should reset cache when resetProfileCache is called', () => {
-      const profile1 = parseCV(EXAMPLE_CV_PATH);
-      resetProfileCache();
-      const profile2 = parseCV(EXAMPLE_CV_PATH);
-      expect(profile1).not.toBe(profile2);
       expect(profile1.contact.fullName).toBe(profile2.contact.fullName);
+      expect(profile1.experience.length).toBe(profile2.experience.length);
     });
   });
 

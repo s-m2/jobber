@@ -1,10 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  LayoutDashboard,
   Kanban,
   Table,
-  Settings,
-  Share2,
   Plus,
   RefreshCw,
   BarChart3,
@@ -18,8 +15,8 @@ import { JobInspector } from './components/JobInspector';
 import { ReviewQueue } from './components/ReviewQueue';
 import { PublicStatsModal } from './components/PublicStatsModal';
 import { ScorePill, StatusPill } from './components/ScorePill';
-import { jobsApi, metricsApi } from './lib/api';
-import type { Job, Workspace, PublicMetrics } from './types';
+import { jobsApi } from './lib/api';
+import type { Job, Workspace } from './types';
 
 type ViewMode = 'kanban' | 'table' | 'review';
 
@@ -33,7 +30,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [filters, setFilters] = useState({
+  const [filters] = useState({
     status: '',
     source: '',
     search: '',
@@ -79,9 +76,9 @@ export default function App() {
 
   useEffect(() => {
     if (!activeWorkspaceId) {
-      Promise.resolve().then(() => setJobs([]));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset jobs when no workspace selected
+      setJobs([]);
     } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- loadJobs manages its own loading state
       void loadJobs();
     }
   }, [activeWorkspaceId, filters.status, filters.source, filters.search, filters.minScore, loadJobs]);
@@ -122,15 +119,6 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const getFunnelStats = () => {
-    const byStatus: Record<string, number> = {};
-    for (const job of displayJobs) {
-      const status = job.application?.status ?? 'discovered';
-      byStatus[status] = (byStatus[status] || 0) + 1;
-    }
-    return byStatus;
   };
 
   if (loading) {

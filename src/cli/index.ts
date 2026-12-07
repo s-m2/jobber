@@ -2,34 +2,31 @@
 import { Command } from 'commander';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createWorkspaceContext, discoverWorkspaces, type WorkspaceContext, WorkspaceManager } from '../core/workspace.js';
+import { createWorkspaceContext, discoverWorkspaces, type WorkspaceContext } from '../core/workspace.js';
 import { runDiscovery, discoveryRegistry } from '../discovery/registry.js';
-import { createScorer, deterministicScore, type ScoringResult } from '../matching/scorer.js';
+import type { JobSourceName } from '../discovery/types.js';
+import { createScorer } from '../matching/scorer.js';
 import { checkEligibility, type EligibilityResult } from '../matching/eligibility.js';
-import { parseCV, type CandidateProfile } from '../core/profile-parser.js';
-import { tailorResume, type TailoredResume, type JobDescription } from '../tailoring/resume-tailor.js';
-import { verifyTailoredResume, quickVerifyTailoredResume, type FactCheckResult } from '../tailoring/fact-verifier.js';
-import { renderResume, type RenderResult } from '../tailoring/typst-renderer.js';
-import { generateCoverLetter, type CoverLetter } from '../tailoring/cover-letter.js';
-import type { jobsRepo, evaluationsRepo, applicationsRepo, runsRepo, qaMemoryRepo} from '../core/db/repositories.js';
+import { parseCV } from '../core/profile-parser.js';
+import { tailorResume, type JobDescription } from '../tailoring/resume-tailor.js';
+import { verifyTailoredResume } from '../tailoring/fact-verifier.js';
+import { renderResume } from '../tailoring/typst-renderer.js';
+import { generateCoverLetter } from '../tailoring/cover-letter.js';
 import { createRepositories } from '../core/db/repositories.js';
-import { ulid } from 'ulid';
-import { type Job, type Evaluation, type Application, type NewApplication, type NewRun } from '../core/db/schema.js';
+import { type Job, type NewApplication, type NewRun } from '../core/db/schema.js';
 import { jobs, evaluations } from '../core/db/schema.js';
-import { eq, isNull, and } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { mkdirSync } from 'node:fs';
 import { serve } from '../server/index.js';
 import { syncMail, type SyncMailStats } from '../tracker/email-sync.js';
-import { checkStaleApplications, type StaleMonitorStats } from '../tracker/stale-monitor.js';
+import { checkStaleApplications } from '../tracker/stale-monitor.js';
 import { type AtsAdapter } from '../applier/adapters/types.js';
 import type { ApplyContext } from '../applier/types.js';
 import {
   resolveWebhookConfig,
   buildWebhookUrl,
-  buildWebhookBody,
   sendWebhook,
   formatDailyDigest,
-  formatNeedsReviewAlert,
   type WebhookConfig,
 } from '../notifications/webhook.js';
 import { safetyConfigFromPreferences, evaluateSafety, type ApplicationLike } from '../applier/safety.js';
@@ -45,7 +42,7 @@ const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '../..');
 
 
-async function registerSources(ctx: WorkspaceContext): Promise<void> {
+async function registerSources(_ctx: WorkspaceContext): Promise<void> {
   const { justjoinSource } = await import('../discovery/sources/justjoin.js');
   const { nofluffjobsSource } = await import('../discovery/sources/nofluffjobs.js');
   const { createAtsSearxngSources } = await import('../discovery/sources/ats-searxng.js');
@@ -94,13 +91,7 @@ interface RunStats {
   }>;
 }
 
-interface Repos {
-  jobsRepo: typeof jobsRepo;
-  evaluationsRepo: typeof evaluationsRepo;
-  applicationsRepo: typeof applicationsRepo;
-  runsRepo: typeof runsRepo;
-  qaMemoryRepo: typeof qaMemoryRepo;
-}
+type Repos = ReturnType<typeof createRepositories>;
 
 function statsToRecord(stats: RunStats): Record<string, unknown> {
   const record: Record<string, unknown> = {};
@@ -160,7 +151,7 @@ async function cmdDiscover(
     await registerSources(ctx);
 
     if (options.source) {
-      const source = discoveryRegistry.get(options.source as any);
+      const source = discoveryRegistry.get(options.source as JobSourceName);
       if (!source) {
         throw new Error(`Unknown source: ${options.source}`);
       }
@@ -1010,7 +1001,7 @@ program
   .option('-f, --format <format>', 'Output format: json or md', 'md')
   .action(cmdExportMetrics);
 
-const pipeline = program
+const _pipeline = program
   .command('discover')
   .description('Discover jobs from enabled sources')
   .option('-s, --source <name>', 'Run single source only')

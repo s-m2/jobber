@@ -141,7 +141,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
                                   Math.max(
                                     1,
                                     Math.max(
-                                      ...Object.values(metrics.byTrack)
+                                      ...Object.values<number>(metrics.byTrack)
                                     )
                                   )) *
                                 100
@@ -226,7 +226,7 @@ function StatCard({
   label,
   value,
   icon,
-  color,
+  _color,
 }: {
   label: string;
   value: number;
@@ -248,17 +248,17 @@ function StatCard({
 
 function shareStats() {
   const text = `Jobber experiment stats: anonymized US vs EU job application funnel. Local-first, privacy-respecting. #Jobber #JobSearch #B2B`;
-  if (typeof navigator !== 'undefined' && (navigator as any).share) {
-    (navigator as any).share({ title: 'Jobber Experiment Stats', text });
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    void navigator.share({ title: 'Jobber Experiment Stats', text });
   } else {
     const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank');
+    void window.open(url, '_blank');
   }
 }
 
 function copyStats() {
   if (typeof navigator !== 'undefined' && navigator.clipboard) {
-    navigator.clipboard.writeText(
+    void navigator.clipboard.writeText(
       'Jobber experiment stats: anonymized US vs EU job application funnel.'
     );
   }

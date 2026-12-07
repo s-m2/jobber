@@ -6,7 +6,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { eq } from 'drizzle-orm';
 import { createServer } from '../src/server/index.js';
 import { createWorkspaceContext, discoverWorkspaces } from '../src/core/workspace.js';
-import { jobsRepo, evaluationsRepo, applicationsRepo, runsRepo, applicationEventsRepo, emailsRepo } from '../src/core/db/repositories.js';
+import { createRepositories } from '../src/core/db/repositories.js';
 import { ulid } from 'ulid';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -159,15 +159,8 @@ browser:
     testCtx = createWorkspaceContext(testWorkspaceId, { dbPathOverride: ':memory:' });
     testWorkspacePaths = testCtx.paths;
     
-    // Use the global repositories (they use getDb() internally which is mocked)
-    const repos = {
-      jobsRepo,
-      evaluationsRepo,
-      applicationsRepo,
-      runsRepo,
-      applicationEventsRepo,
-      emailsRepo,
-    };
+    // Create repositories from the test workspace context
+    const repos = createRepositories(testCtx.db, testCtx.sqlite);
     
     // Create test job using testSqlite directly (drizzle ORM has issues with auto-commit in tests)
     const jobId = ulid();

@@ -1,6 +1,6 @@
-import type { JobSource, RawJobPosting, ContractType, RemotePolicy, Track } from '../types.js';
+import type { JobSource, RawJobPosting, ContractType, RemotePolicy } from '../types.js';
 import type { Preferences } from '../../core/config.js';
-import { normalizeContractType, normalizeRemotePolicy, detectAtsType } from '../types.js';
+import { normalizeContractType, detectAtsType } from '../types.js';
 
 export interface NoFluffJobsPosting {
   id: string;
@@ -103,14 +103,6 @@ export function extractSalary(posting: NoFluffJobsPosting): { salaryMin: number 
     salaryMax: posting.salary.to,
     salaryCurrency: posting.salary.currency.toUpperCase(),
   };
-}
-
-function mapRemotePolicyFromEmploymentType(employmentTypes: Array<{ type: string; name: string }>): RemotePolicy {
-  const types = employmentTypes.map(e => e.type.toLowerCase());
-  if (types.some(t => t.includes('remote'))) {
-    return 'remote_pl'; 
-  }
-  return 'unknown';
 }
 
 export class NoFluffJobsSource implements JobSource {

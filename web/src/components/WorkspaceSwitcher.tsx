@@ -1,4 +1,4 @@
-import { ChevronRight, LayoutDashboard, Users, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, Users, BarChart3 } from 'lucide-react';
 import type { Workspace } from '../types';
 
 export function WorkspaceSwitcher({

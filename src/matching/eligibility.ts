@@ -154,7 +154,6 @@ function hasAcceptableContractType(
 
 
 function checkUsEligibility(job: Job, prefs: Preferences): EligibilityResult {
-  const reasons: string[] = [];
   const description = job.descriptionMd.toLowerCase();
   const title = job.title.toLowerCase();
   const location = (job.location ?? '').toLowerCase();
@@ -258,7 +257,6 @@ function checkUsEligibility(job: Job, prefs: Preferences): EligibilityResult {
 
 
 function checkEuEligibility(job: Job, prefs: Preferences): EligibilityResult {
-  const reasons: string[] = [];
   const description = job.descriptionMd.toLowerCase();
   const title = job.title.toLowerCase();
   const location = (job.location ?? '').toLowerCase();

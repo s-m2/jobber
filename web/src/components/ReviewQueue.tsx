@@ -30,8 +30,8 @@ export function ReviewQueue({ workspaceId, onItemResolved }: ReviewQueueProps) {
   }, [workspaceId]);
 
   useEffect(() => {
-    Promise.resolve().then(() => setLoading(true));
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loadReviewQueue manages its own state updates
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load sets loading state
+    setLoading(true);
     void loadReviewQueue().then(() => setLoading(false));
   }, [loadReviewQueue]);
 

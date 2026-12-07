@@ -215,30 +215,3 @@ export class LLMClient {
 export function createLLMClient(overrides?: { fastModel?: string; smartModel?: string }): LLMClient {
   return new LLMClient(overrides);
 }
-
-let clientInstance: LLMClient | null = null;
-
-export function getLLMClient(): LLMClient {
-  if (!clientInstance) {
-    clientInstance = new LLMClient();
-  }
-  return clientInstance;
-}
-
-export function resetLLMClient(): void {
-  clientInstance = null;
-}
-
-
-export async function llmCall<T>(options: LLMOptions<T>): Promise<LLMResponse<T>> {
-  const client = getLLMClient();
-  return client.call(options);
-}
-
-export async function llmFastCall<T>(options: Omit<LLMOptions<T>, 'tier'>): Promise<LLMResponse<T>> {
-  return llmCall({ ...options, tier: 'fast' });
-}
-
-export async function llmSmartCall<T>(options: Omit<LLMOptions<T>, 'tier'>): Promise<LLMResponse<T>> {
-  return llmCall({ ...options, tier: 'smart' });
-}

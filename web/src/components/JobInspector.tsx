@@ -1,18 +1,12 @@
 import {
   X,
-  Trash2,
-  Save,
-  Edit,
-  Clock,
-  FileText,
-  ChevronRight,
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
 import { useState, useCallback } from 'react';
-import { ScorePill, StatusPill } from './ScorePill';
+import { ScorePill } from './ScorePill';
 import { ArtifactViewer } from './ArtifactViewer';
-import type { Job, JobApplication, ApplicationStatus } from '../types';
+import type { Job, ApplicationStatus } from '../types';
 import { jobsApi } from '../lib/api';
 
 const STATUS_GROUPS: Record<string, ApplicationStatus[]> = {

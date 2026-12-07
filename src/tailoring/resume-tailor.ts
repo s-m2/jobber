@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { type LLMClient, type LLMResponse } from '../core/llm.js';
-import type { CandidateProfile, ExperienceEntry, EducationEntry, ProjectEntry, Skills } from '../core/profile-parser.js';
+import type { CandidateProfile, ExperienceEntry } from '../core/profile-parser.js';
 
 
 export const TailoredExperienceEntrySchema = z.object({

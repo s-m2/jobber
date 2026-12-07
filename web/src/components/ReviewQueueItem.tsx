@@ -29,14 +29,6 @@ export function ReviewQueueItem({
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(true);
 
-  const handleLoad = useCallback(() => {
-    const initial: Record<string, string> = {};
-    for (const q of item.pendingQuestions) {
-      initial[q.fieldRef] = '';
-    }
-    setAnswers(initial);
-  }, [item.pendingQuestions]);
-
   const handleAnswerChange = useCallback(
     (fieldRef: string, value: string) => {
       setAnswers((prev) => ({ ...prev, [fieldRef]: value }));
