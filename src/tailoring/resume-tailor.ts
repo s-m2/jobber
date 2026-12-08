@@ -290,7 +290,7 @@ export async function tailorResume(
 ): Promise<TailoredResume> {
   const jobDescriptionHash = hashString(`${job.title}|${job.company}|${job.description}`);
 
-  const maxTokens = opts?.maxTokens ?? 4096;
+  const maxTokens = opts?.maxTokens ?? 8192;
 
   const emptyLLMResponse = <T>(items: T[]): LLMResponse<{ items: T[] }> => ({
     data: { items },
@@ -344,11 +344,11 @@ export async function tailorResume(
         temperature: 0.1,
         maxTokens,
       }),
-      llm.call<{ summary: string }>({
-        schema: z.object({ summary: z.string().min(50).max(1000) }),
-        responseFormat: 'json_object',
+      llm.call<string>({
+        schema: z.string().min(1).max(1000),
+        plainText: true,
         systemPrompt:
-          'You are an expert resume writer. Write a tailored professional summary. Never invent facts or skills. Keep the summary under 500 characters total. Return JSON: { "summary": "string" }.',
+          'You are an expert resume writer. Write a tailored professional summary. Never invent facts or skills. Keep the summary under 500 characters total. Return plain text only, no JSON.',
         userPrompt: buildSummaryPrompt(profile, job),
         temperature: 0.3,
         maxTokens: 1500,
@@ -386,7 +386,7 @@ export async function tailorResume(
       citizenship: profile.contact.citizenship,
       workAuthorization: profile.contact.workAuthorization,
     },
-    summary: summaryResult.data.summary.slice(0, 500),
+    summary: summaryResult.data.slice(0, 500),
     experience: experienceResult.data.items.map((e) => ({
       ...e,
       companyLocation: e.companyLocation ?? undefined,

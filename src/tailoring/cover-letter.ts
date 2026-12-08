@@ -120,17 +120,16 @@ Return JSON: { "markdown": "string" }`;
 export async function generateCoverLetter(options: CoverLetterOptions, llm: LLMClient): Promise<CoverLetter> {
   const jobDescriptionHash = hashString(`${options.job.title}|${options.job.company}|${options.job.description}`);
 
-  const result = await llm.call<{ markdown: string }>({
-    schema: z.object({ markdown: z.string().min(100).max(2000) }),
-    responseFormat: 'json_object',
+  const result = await llm.call<string>({
+    schema: z.string().min(100).max(5000),
+    plainText: true,
     systemPrompt:
-      'You are an expert cover letter writer. Write grounded, tailored cover letters that only reference facts from the candidate\'s CV. Never invent skills, experiences, or achievements. Return a JSON object with a "markdown" string.',
+      'You are an expert cover letter writer. Write grounded, tailored cover letters that only reference facts from the candidate\'s CV. Never invent skills, experiences, or achievements. Return plain text only, no JSON.',
     userPrompt: buildCoverLetterPrompt(options),
     temperature: 0.4,
-    maxTokens: 4096,
   });
 
-  const markdown = stripCoverLetterHeaders(result.data.markdown);
+  const markdown = stripCoverLetterHeaders(result.data);
 
   const coverLetter: CoverLetter = {
     markdown,

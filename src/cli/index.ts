@@ -320,7 +320,7 @@ async function cmdScore(
 
 async function cmdTailor(
   ctx: WorkspaceContext,
-  args: { jobId?: string; shortlisted?: boolean },
+  args: { jobId?: string; shortlisted?: boolean; minScore?: number },
   runContext?: { repos: Repos; runId: string; dryRun: boolean }
 ): Promise<RunStats> {
   const repos = runContext?.repos ?? createRepositories(ctx.db, ctx.sqlite);
@@ -336,7 +336,7 @@ async function cmdTailor(
     let jobsToTailor: Job[] = [];
 
     if (args.shortlisted) {
-      const minScore = 70;
+      const minScore = args.minScore ?? ctx.preferences.tracks.us_remote.minScore;
       const evaluations = await repos.evaluationsRepo.findPassed(minScore);
       const jobIds = evaluations.map(e => e.jobId);
       const foundJobs = await Promise.all(jobIds.map(id => repos.jobsRepo.findById(id)));
@@ -459,6 +459,12 @@ async function cmdTailor(
               factCheckJson: JSON.stringify(factCheck),
             },
           });
+          await repos.applicationsRepo.update(existingApp.id, {
+            resumeTypPath: renderResult.typPath,
+            resumePdfPath: renderResult.pdfPath,
+            coverLetterPath: resolve(artifactsDir, 'cover-letter.md'),
+            factCheckJson: JSON.stringify(factCheck),
+          });
         } else {
           const newApp: Omit<NewApplication, 'id'> = {
             jobId: job.id,
@@ -538,7 +544,13 @@ async function cmdStatus(ctx: WorkspaceContext): Promise<void> {
     for (const run of recentRuns) {
       const duration = run.finishedAt ? run.finishedAt - run.startedAt : Date.now() - run.startedAt;
       const stats = JSON.parse(run.statsJson || '{}');
-      console.log(`   ${run.mode} | ${new Date(run.startedAt).toLocaleString()} | ${duration}ms | ${run.error ?? 'OK'} | ${JSON.stringify(stats)}`);
+      const hasError = run.error ? ' ❌' : '';
+      const keyStats = Object.entries(stats)
+        .filter(([k]) => k !== 'errors')
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(', ');
+      const errorNote = run.error ? ` error="${run.error.slice(0, 60)}${run.error.length > 60 ? '…' : ''}"` : '';
+      console.log(`   ${run.mode} | ${new Date(run.startedAt).toLocaleString()} | ${duration}ms | ${keyStats}${errorNote}${hasError}`);
     }
 
     const totalTokens = recentRuns.reduce((sum, r) => sum + r.llmTokensUsed, 0);
@@ -590,6 +602,71 @@ async function cmdSyncMail(
     console.error(`❌ Mail sync failed: ${errMsg}`);
     if (!runContext) process.exit(1);
     throw error;
+  }
+}
+
+
+async function cmdValidateCv(ctx: WorkspaceContext): Promise<void> {
+  try {
+    const profile = parseCV(ctx.paths.cvPath);
+
+    const warnings: string[] = [];
+
+    if (profile.projects.some((p) => p.technologies.length === 0)) {
+      warnings.push(`project '${profile.projects.find((p) => p.technologies.length === 0)!.name}' has empty technologies`);
+    }
+
+    if (profile.education.length === 0) {
+      warnings.push('education section is empty');
+    }
+
+    const leakedCitizenship = profile.contact.citizenship.some((c) => /work auth/i.test(c));
+    if (leakedCitizenship) {
+      warnings.push('work authorization text found in citizenship field');
+    }
+
+    const expYears = profile.experience.length > 0 ? profile.experience.reduce((acc, e) => {
+      const start = parseInt(e.startDate.substring(0, 4), 10);
+      const end = e.endDate ? parseInt(e.endDate.substring(0, 4), 10) : new Date().getFullYear();
+      return acc + (end - start);
+    }, 0) : 0;
+    const summaryYearsMatch = profile.summary.match(/(\d+)\+?\s*years/i);
+    if (summaryYearsMatch && expYears > 0) {
+      const summaryYears = parseInt(summaryYearsMatch[1]!, 10);
+      if (Math.abs(expYears - summaryYears) > 5) {
+        warnings.push(`summary claims ${summaryYears}+ years but experience spans ${expYears} years`);
+      }
+    }
+
+    console.log(`\n✅ CV valid: ${profile.contact.fullName}`);
+    console.log(`   Experience: ${profile.experience.length} entries`);
+    console.log(`   Projects: ${profile.projects.length}`);
+    const skillCategories = Object.entries(profile.skills)
+      .filter(([_, skills]) => skills.length > 0)
+      .map(([cat]) => cat);
+    console.log(`   Skills: ${skillCategories.join(', ')}`);
+    console.log(`   Languages: ${profile.languages.map((l) => l.language).join(', ')}`);
+
+    if (warnings.length > 0) {
+      console.log('\n⚠️  Warnings:');
+      for (const w of warnings) {
+        console.log(`   - ${w}`);
+      }
+    }
+
+    console.log();
+  } catch (error) {
+    if (error instanceof Error && 'issues' in error) {
+      const zodError = error as { issues: Array<{ path: string[]; message: string }> };
+      console.error(`\n❌ CV invalid:`);
+      for (const issue of zodError.issues) {
+        console.error(`   ${issue.path.join('.')}: ${issue.message}`);
+      }
+    } else {
+      console.error(`\n❌ CV invalid: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    console.error();
+    process.exit(1);
   }
 }
 
@@ -677,7 +754,7 @@ async function cmdApply(
         continue;
       }
 
-      const artifactsDir = resolve(ctx.paths.artifactsDir, app.id);
+      const artifactsDir = resolve(ctx.paths.artifactsDir, job.id);
       const resumePdfPath = app.resumePdfPath ?? resolve(artifactsDir, 'resume.pdf');
 
       const applyCtx: ApplyContext = {
@@ -979,6 +1056,107 @@ async function cmdExportMetrics(options: { format?: 'json' | 'md' }): Promise<vo
 }
 
 
+async function cmdJobs(ctx: WorkspaceContext, options: {
+  minScore?: number;
+  verdict?: string;
+  status?: string;
+  ats?: string;
+}): Promise<void> {
+  const repos = createRepositories(ctx.db);
+  const allJobs = await repos.jobsRepo.findAll({ limit: 10000 });
+
+  const enriched = await Promise.all(allJobs.map(async (job) => {
+    const evaluation = await repos.evaluationsRepo.findByJobId(job.id);
+    const app = await repos.applicationsRepo.findByJobId(job.id);
+    return { job, evaluation, app };
+  }));
+
+  let filtered = enriched;
+  if (options.minScore !== undefined) {
+    filtered = filtered.filter((e) => e.evaluation?.score !== undefined && e.evaluation.score >= options.minScore!);
+  }
+  if (options.verdict) {
+    filtered = filtered.filter((e) => e.evaluation?.eligibilityVerdict === options.verdict);
+  }
+  if (options.status) {
+    filtered = filtered.filter((e) => e.app?.status === options.status);
+  }
+  if (options.ats) {
+    filtered = filtered.filter((e) => e.job.atsType === options.ats);
+  }
+
+  console.log(`\n📋 Jobs (${filtered.length} of ${allJobs.length}):\n`);
+  console.log('| ID | Title | Company | Score | Verdict | ATS | Track | Status |');
+  console.log('|----|-------|---------|-------|---------|-----|-------|--------|');
+  for (const e of filtered) {
+    const shortId = e.job.id.slice(0, 8);
+    const title = e.job.title.slice(0, 40);
+    const company = e.job.company.slice(0, 30);
+    const score = e.evaluation?.score ?? '-';
+    const verdict = e.evaluation?.eligibilityVerdict ?? '-';
+    const ats = e.job.atsType;
+    const track = e.job.track;
+    const status = e.app?.status ?? '-';
+    console.log(`| ${shortId} | ${title} | ${company} | ${score} | ${verdict} | ${ats} | ${track} | ${status} |`);
+  }
+  console.log();
+}
+
+
+async function cmdInspect(ctx: WorkspaceContext, jobId: string): Promise<void> {
+  const repos = createRepositories(ctx.db);
+  const job = await repos.jobsRepo.findById(jobId);
+  if (!job) {
+    console.error(`❌ Job not found: ${jobId}`);
+    process.exit(1);
+  }
+
+  const evaluation = await repos.evaluationsRepo.findByJobId(job.id);
+  const app = await repos.applicationsRepo.findByJobId(job.id);
+
+  console.log(`\n🔍 Job: ${job.title}`);
+  console.log(`   Company: ${job.company}`);
+  console.log(`   ID: ${job.id}`);
+  console.log(`   Track: ${job.track}`);
+  console.log(`   ATS Type: ${job.atsType}`);
+  console.log(`   Apply URL: ${job.applyUrl}`);
+  console.log(`   Location: ${job.location ?? 'Not specified'}`);
+  console.log(`   Remote Policy: ${job.remotePolicy ?? 'Not specified'}`);
+
+  if (evaluation) {
+    console.log(`\n📊 Evaluation:`);
+    console.log(`   Score: ${evaluation.score}`);
+    console.log(`   Eligibility: ${evaluation.eligibilityVerdict}`);
+    console.log(`   Rationale: ${evaluation.rationale}`);
+    if (evaluation.disqualificationReasonsJson) {
+      try {
+        const reasons = JSON.parse(evaluation.disqualificationReasonsJson);
+        if (reasons.length > 0) {
+          console.log(`   Disqualification Reasons: ${reasons.join(', ')}`);
+        }
+      } catch {
+        void 0;
+      }
+    }
+  } else {
+    console.log(`\n📊 Evaluation: Not yet scored`);
+  }
+
+  if (app) {
+    console.log(`\n📄 Application:`);
+    console.log(`   Status: ${app.status}`);
+    console.log(`   Resume PDF: ${app.resumePdfPath ?? 'Not rendered'}`);
+    console.log(`   Cover Letter: ${app.coverLetterPath ?? 'Not rendered'}`);
+    console.log(`   Fact Check: ${app.factCheckJson ?? 'Not run'}`);
+    console.log(`   Applied At: ${app.appliedAt ?? 'Not applied'}`);
+  } else {
+    console.log(`\n📄 Application: Not yet created`);
+  }
+
+  console.log();
+}
+
+
 const program = new Command();
 
 program
@@ -1034,13 +1212,14 @@ program
   .description('Tailor resume and cover letter for job(s)')
   .argument('[jobId]', 'Specific job ID to tailor')
   .option('--shortlisted', 'Tailor all shortlisted (passed eligibility) jobs')
+  .option('--min-score <n>', 'Minimum score threshold for --shortlisted', (val) => parseInt(val, 10))
   .action(async (jobId, options) => {
     if (!program.opts().workspace) {
       console.error('❌ --workspace <id> is required for tailor');
       process.exit(1);
     }
     const ctx = createWorkspaceContext(program.opts().workspace);
-    await cmdTailor(ctx, { jobId, shortlisted: options.shortlisted });
+    await cmdTailor(ctx, { jobId, shortlisted: options.shortlisted, minScore: options.minScore });
     ctx.close();
   });
 
@@ -1071,9 +1250,88 @@ program
   });
 
 program
+  .command('validate-cv')
+  .description('Validate workspace CV.md against the profile parser schema')
+  .action(async () => {
+    if (!program.opts().workspace) {
+      console.error('❌ --workspace <id> is required for validate-cv');
+      process.exit(1);
+    }
+    const ctx = createWorkspaceContext(program.opts().workspace);
+    await cmdValidateCv(ctx);
+    ctx.close();
+  });
+
+async function cmdApplyStandalone(ctx: WorkspaceContext, dryRun: boolean): Promise<void> {
+  const repos = createRepositories(ctx.db, ctx.sqlite);
+  const runId = await recordRunStart(repos, 'apply', dryRun);
+  try {
+    const stats = await cmdApply(ctx, { repos, runId, dryRun });
+    await recordRunFinish(repos, runId, stats, 0, 0);
+    console.log(`\n✅ Apply complete: ${stats.applied} applied${stats.errors ? `, ${stats.errors.length} error(s)` : ''}`);
+  } catch (error) {
+    const errMsg = error instanceof Error ? error.message : 'Unknown error';
+    await recordRunFinish(repos, runId, { errors: [errMsg] }, 0, 0, errMsg);
+    console.error(`❌ Apply failed: ${errMsg}`);
+    process.exit(1);
+  } finally {
+    ctx.close();
+  }
+}
+
+program
+  .command('apply')
+  .description('Apply to tailored jobs via ATS adapters')
+  .option('--dry-run', 'Run in dry-run mode (no real submissions)')
+  .action(async (options) => {
+    if (!program.opts().workspace) {
+      console.error('❌ --workspace <id> is required for apply');
+      process.exit(1);
+    }
+    const ctx = createWorkspaceContext(program.opts().workspace);
+    const dryRun = options.dryRun ?? ctx.preferences.safety.dryRun;
+    await cmdApplyStandalone(ctx, dryRun);
+  });
+
+program
+  .command('jobs')
+  .description('List jobs with optional filters')
+  .option('--min-score <n>', 'Minimum score threshold', (val) => parseInt(val, 10))
+  .option('--verdict <v>', 'Filter by eligibility verdict: pass, borderline, reject')
+  .option('--status <s>', 'Filter by application status')
+  .option('--ats <t>', 'Filter by ATS type')
+  .action(async (options) => {
+    if (!program.opts().workspace) {
+      console.error('❌ --workspace <id> is required for jobs');
+      process.exit(1);
+    }
+    const ctx = createWorkspaceContext(program.opts().workspace);
+    await cmdJobs(ctx, {
+      minScore: options.minScore,
+      verdict: options.verdict,
+      status: options.status,
+      ats: options.ats,
+    });
+    ctx.close();
+  });
+
+program
+  .command('inspect <jobId>')
+  .description('Show detailed view of a single job')
+  .action(async (jobId) => {
+    if (!program.opts().workspace) {
+      console.error('❌ --workspace <id> is required for inspect');
+      process.exit(1);
+    }
+    const ctx = createWorkspaceContext(program.opts().workspace);
+    await cmdInspect(ctx, jobId);
+    ctx.close();
+  });
+
+program
   .command('run')
   .description('Run the full end-to-end pipeline: sync-mail → discover → score → tailor → apply → stale-check')
-  .option('--dry-run', 'Run in dry-run mode (no real submissions)', false)
+  .option('--dry-run', 'Run in dry-run mode (no real submissions)')
   .action(async (options) => {
     if (!program.opts().workspace) {
       console.error('❌ --workspace <id> is required for run');
