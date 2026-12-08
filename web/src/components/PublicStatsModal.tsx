@@ -78,7 +78,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
             <AlertCircleIcon className="w-8 h-8 text-red-400 mb-3" />
             <p className="text-sm text-red-400">{error}</p>
             <button
-              onClick={fetchMetrics}
+              onClick={() => { void fetchMetrics(); }}
               className="mt-4 text-xs text-primary underline underline-offset-2 hover:text-primary/80"
             >
               Retry

@@ -17,20 +17,15 @@ export const TailoredExperienceEntrySchema = z.object({
 
 export type TailoredExperienceEntry = z.infer<typeof TailoredExperienceEntrySchema>;
 
-
-/**
- * Sanitize placeholder text that reasoning models sometimes emit instead of real content.
- * Detects patterns like {"summary": "string"}, {"markdown": "string"}, etc.
- */
 function sanitizePlaceholderText(text: string): string {
   if (!text || typeof text !== 'string') return text;
 
-  // Replace patterns like {"summary": "string"}, {"markdown": "string"}, etc.
   return text.replace(
     /\{\s*"[a-zA-Z_]+":\s*"[a-zA-Z_]+"\}/g,
     ''
   ).trim();
 }
+
 
 export const TailoredEducationEntrySchema = z.object({
   degree: z.string().min(1),

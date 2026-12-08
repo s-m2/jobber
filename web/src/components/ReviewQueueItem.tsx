@@ -213,7 +213,9 @@ export function ReviewQueueItem({
               ))}
               <div className="flex items-center justify-between pt-2 border-t border-border/50">
                 <button
-                  onClick={handleSubmitAnswers}
+                  onClick={() => {
+                    void handleSubmitAnswers();
+                  }}
                   disabled={saving}
                   className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
@@ -238,7 +240,9 @@ export function ReviewQueueItem({
       {}
       <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap gap-2">
         <button
-          onClick={() => handleResolve('applying')}
+          onClick={() => {
+            void handleResolve('applying');
+          }}
           disabled={resolving || !allRequiredAnswered}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium transition-colors"
         >
@@ -246,7 +250,9 @@ export function ReviewQueueItem({
           Resume Apply → applying
         </button>
         <button
-          onClick={() => handleResolve('applied')}
+                  onClick={() => {
+                    void handleResolve('applied');
+                  }}
           disabled={resolving || !allRequiredAnswered}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-green-500/10 text-green-400 border border-green-500/30 hover:bg-green-500/20 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium transition-colors"
         >
@@ -254,7 +260,9 @@ export function ReviewQueueItem({
           Mark Applied → applied
         </button>
         <button
-          onClick={() => handleResolve('skipped')}
+          onClick={() => {
+            void handleResolve('skipped');
+          }}
           disabled={resolving}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-700/50 text-slate-400 border border-transparent hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium transition-colors"
         >

@@ -45,7 +45,7 @@ export function ReviewQueue({ workspaceId, onItemResolved }: ReviewQueueProps) {
   }, [loadReviewQueue]);
 
   const handleItemResolved = useCallback(() => {
-    loadReviewQueue();
+    void loadReviewQueue();
     onItemResolved();
   }, [loadReviewQueue, onItemResolved]);
 
@@ -67,7 +67,7 @@ export function ReviewQueue({ workspaceId, onItemResolved }: ReviewQueueProps) {
         </div>
         <p className="text-xs text-red-300">{error}</p>
         <button
-          onClick={handleRefresh}
+          onClick={() => { void handleRefresh(); }}
           className="mt-2 text-xs text-primary underline hover:text-primary/80"
         >
           Retry
@@ -94,7 +94,7 @@ export function ReviewQueue({ workspaceId, onItemResolved }: ReviewQueueProps) {
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-semibold text-sm">Review Queue</h2>
         <button
-          onClick={handleRefresh}
+          onClick={() => { void handleRefresh(); }}
           className="w-8 h-8 rounded-lg bg-secondary hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition-colors"
           title="Refresh"
         >

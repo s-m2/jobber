@@ -108,7 +108,7 @@ export default function App() {
   };
 
   const handleJobUpdated = useCallback(() => {
-    loadJobs();
+    void loadJobs();
   }, [loadJobs]);
 
   const handleRefresh = async () => {
@@ -148,7 +148,7 @@ export default function App() {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={handleRefresh}
+            onClick={() => { void handleRefresh(); }}
             className="w-8 h-8 rounded-lg bg-secondary hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition-colors"
             title="Refresh"
           >
@@ -162,7 +162,7 @@ export default function App() {
             <BarChart3 className="w-4 h-4" />
           </button>
           <button
-            onClick={handleRefresh}
+            onClick={() => { void handleRefresh(); }}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-secondary hover:bg-slate-700 text-xs font-medium text-slate-300 transition-colors"
           >
             <Plus className="w-3 h-3" />

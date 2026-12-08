@@ -314,7 +314,9 @@ export function JobInspector({
               )}
               <div className="mt-4 flex items-center gap-2">
                 <button
-                  onClick={handleSave}
+                  onClick={() => {
+                    void handleSave();
+                  }}
                   disabled={saving || !statusTouched}
                   className="flex-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
