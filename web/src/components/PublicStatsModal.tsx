@@ -226,7 +226,7 @@ function StatCard({
   label,
   value,
   icon,
-  _color,
+  color: _color,
 }: {
   label: string;
   value: number;
@@ -237,7 +237,7 @@ function StatCard({
     <div className="rounded-xl border border-border bg-secondary/30 p-4">
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        <div className="w-6 h-6 rounded bg-slate-800 flex items-center justify-center {color}">
+        <div className="w-6 h-6 rounded bg-slate-800 flex items-center justify-center {_color}">
           {icon}
         </div>
       </div>

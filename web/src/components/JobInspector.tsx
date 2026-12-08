@@ -37,6 +37,23 @@ export function JobInspector({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [statusTouched, setStatusTouched] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleOpenUrl = (url: string) => {
+    try {
+      const opened = window.open(url, '_blank');
+      if (!opened) {
+        showToast('Popup blocked - please allow popups for this site', 'error');
+      }
+    } catch {
+      showToast('Failed to open link', 'error');
+    }
+  };
 
   const handleSave = useCallback(async () => {
     if (!application) return;
@@ -125,8 +142,11 @@ export function JobInspector({
         {}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {}
-          <div>
-            <h1 className="text-xl font-bold text-foreground mb-1">{job.title}</h1>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold text-foreground mb-1">{job.title}</h1>
+              <span className="text-xs text-muted-foreground">{job.id}</span>
+            </div>
             <p className="text-sm text-muted-foreground">
               {job.location ?? 'Remote'} · {job.contractTypes.join(', ')}
             </p>
@@ -136,14 +156,26 @@ export function JobInspector({
           <div className="rounded-xl border border-border bg-secondary/30 overflow-hidden">
             <div className="px-4 py-3 border-b border-border bg-secondary/50 flex items-center justify-between">
               <h3 className="font-semibold text-sm">Job Description</h3>
-              <button
-                className="text-xs text-primary hover:text-primary/80"
-                onClick={() => {
-                  if (job.url) window.open(job.url, '_blank');
-                }}
-              >
-                View original posting
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  className="text-xs text-primary hover:text-primary/80"
+                  onClick={() => {
+                    if (job.url) window.open(job.url, '_blank');
+                  }}
+                >
+                  View original posting
+                </button>
+                {job.applyUrl && (
+                  <button
+                    className="text-xs text-primary hover:text-primary/80"
+                    onClick={() => {
+                      handleOpenUrl(job.applyUrl);
+                    }}
+                  >
+                    Apply
+                  </button>
+                )}
+              </div>
             </div>
             <div className="p-4 text-sm text-slate-300 prose prose-sm max-w-none">
               {job.descriptionMd ? (
@@ -209,7 +241,7 @@ export function JobInspector({
                 </p>
               </div>
 
-              {evaluation.disqualificationReasons.length > 0 && (
+              {evaluation.disqualificationReasons?.length > 0 && evaluation.eligibilityVerdict === 'reject' && (
                 <div className="col-span-2 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
                   <h3 className="font-semibold text-sm text-red-400 mb-2 flex items-center gap-2">
                     <AlertCircle className="w-4 h-4" />
@@ -252,8 +284,8 @@ export function JobInspector({
                         : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary-hover hover:border-border',
                     ].join(' ')}
                   >
-                    <span className="flex items-center gap-2">
-                      <span className="text-muted-foreground group-hover:text-foreground transition-colors">
+                    <span className={`flex items-center gap-2`}>
+                      <span className={`${currentStatus === status ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground transition-colors'}`}>
                         {status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
                       </span>
                     </span>
@@ -340,6 +372,17 @@ export function JobInspector({
           </button>
         </div>
       </div>
+
+      {toast && (
+        <div className="fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 animate-in slide-in-from-top-2">
+          {toast.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 text-red-400" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-green-400" />
+          )}
+          <span className="text-sm font-medium">{toast.message}</span>
+        </div>
+      )}
     </>
   );
 }

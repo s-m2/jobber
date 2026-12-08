@@ -194,7 +194,7 @@ interface JobCardProps {
   onToggleExpand: () => void;
 }
 
-function JobCard({ job, isExpanded, onSelect, _onToggleExpand }: JobCardProps) {
+function JobCard({ job, isExpanded, onSelect }: JobCardProps) {
   const app = job.application;
   const evalData = job.evaluation;
 

@@ -25,7 +25,7 @@ type NewRun = schema.NewRun;
 
 
 const VALID_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
-  discovered: ['rejected_by_filter', 'shortlisted'],
+  discovered: ['rejected_by_filter', 'shortlisted', 'tailored'],
   rejected_by_filter: [],
   shortlisted: ['tailored', 'skipped', 'withdrawn'],
   tailored: ['applying', 'skipped', 'withdrawn'],

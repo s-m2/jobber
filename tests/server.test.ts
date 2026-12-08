@@ -265,13 +265,13 @@ browser:
   });
 
   it('GET /api/workspaces lists workspaces with stats', async () => {
-    const response = await fetch(`${baseUrl}/api/workspaces`);
+    const response = await fetch(`${baseUrl}/api/workspaces?demo=true`);
     expect(response.status).toBe(200);
     const data = await response.json() as { workspaces: Array<{ id: string; stats: { totalJobs: number; totalApplications: number } }> };
     expect(data.workspaces).toBeInstanceOf(Array);
     expect(data.workspaces.length).toBeGreaterThan(0);
     
-    const testWs = data.workspaces.find((w) => w.id === testWorkspaceId);
+    const testWs = data.workspaces.find((w) => w.id === 'example-us');
     expect(testWs).toBeDefined();
     if (testWs) {
       expect(testWs.stats).toBeDefined();

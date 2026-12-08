@@ -45,10 +45,24 @@ export async function registerWorkspaceRoutes(
 
   app.get('/api/workspaces', async (request, reply) => {
     try {
+      const { demo } = request.query as { demo?: string };
+      const isDemo = demo === 'true';
       const workspaces = manager.list();
       const results = [];
 
       for (const ws of workspaces) {
+        const isExample = ws.id.startsWith('example-');
+        const isTest = ws.id.startsWith('test-');
+        const hasStatsError = Boolean(
+          ws.stats?.recentRuns?.some((r) => r.error)
+        );
+
+        if (isDemo) {
+          if (!isExample || hasStatsError) continue;
+        } else {
+          if (isExample || isTest || hasStatsError) continue;
+        }
+
         try {
           const ctx = manager.get(ws.id);
           const repos = createRepositories(ctx.db, ctx.sqlite);
@@ -172,6 +186,7 @@ export async function registerWorkspaceRoutes(
             score: evaluation.score,
             rationale: evaluation.rationale,
             rubric: JSON.parse(evaluation.rubricJson || '{}'),
+            disqualificationReasons: JSON.parse(evaluation.disqualificationReasonsJson || '[]'),
           } : null,
           application: application ? {
             id: application.id,

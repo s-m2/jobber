@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { type LLMClient, type LLMResponse } from '../core/llm.js';
-import type { CandidateProfile, ExperienceEntry } from '../core/profile-parser.js';
+import type { CandidateProfile, ExperienceEntry } from '../core/profile-parser';
 
 
 export const TailoredExperienceEntrySchema = z.object({
@@ -16,6 +16,21 @@ export const TailoredExperienceEntrySchema = z.object({
 });
 
 export type TailoredExperienceEntry = z.infer<typeof TailoredExperienceEntrySchema>;
+
+
+/**
+ * Sanitize placeholder text that reasoning models sometimes emit instead of real content.
+ * Detects patterns like {"summary": "string"}, {"markdown": "string"}, etc.
+ */
+function sanitizePlaceholderText(text: string): string {
+  if (!text || typeof text !== 'string') return text;
+
+  // Replace patterns like {"summary": "string"}, {"markdown": "string"}, etc.
+  return text.replace(
+    /\{\s*"[a-zA-Z_]+":\s*"[a-zA-Z_]+"\}/g,
+    ''
+  ).trim();
+}
 
 export const TailoredEducationEntrySchema = z.object({
   degree: z.string().min(1),
@@ -348,7 +363,7 @@ export async function tailorResume(
         schema: z.string().min(1).max(1000),
         plainText: true,
         systemPrompt:
-          'You are an expert resume writer. Write a tailored professional summary. Never invent facts or skills. Keep the summary under 500 characters total. Return plain text only, no JSON.',
+          'You are an expert resume writer. Write a tailored professional summary. Never invent facts or skills. Keep the summary under 500 characters total. Return plain text only, no JSON, no JSON object wrapper, no markdown code blocks. Write actual sentences describing the candidate\'s experience.',
         userPrompt: buildSummaryPrompt(profile, job),
         temperature: 0.3,
         maxTokens: 1500,
@@ -386,7 +401,7 @@ export async function tailorResume(
       citizenship: profile.contact.citizenship,
       workAuthorization: profile.contact.workAuthorization,
     },
-    summary: summaryResult.data.slice(0, 500),
+    summary: sanitizePlaceholderText(summaryResult.data).slice(0, 500),
     experience: experienceResult.data.items.map((e) => ({
       ...e,
       companyLocation: e.companyLocation ?? undefined,

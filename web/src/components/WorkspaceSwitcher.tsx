@@ -10,8 +10,12 @@ export function WorkspaceSwitcher({
   activeWorkspaceId: string | null;
   onWorkspaceChange: (workspaceId: string | null) => void;
 }) {
-  const usWorkspaces = workspaces.filter((w) => w.region === 'us' && !w.isExample);
-  const euWorkspaces = workspaces.filter((w) => w.region === 'eu' && !w.isExample);
+  const validWorkspaces = workspaces.filter(
+    (ws) => !(ws.stats && 'error' in ws.stats)
+  );
+
+  const usWorkspaces = validWorkspaces.filter((w) => w.region === 'us' && !w.isExample);
+  const euWorkspaces = validWorkspaces.filter((w) => w.region === 'eu' && !w.isExample);
 
   return (
     <div className="flex items-center gap-2 border-b border-border pb-4 mb-6">
@@ -70,10 +74,10 @@ export function WorkspaceSwitcher({
       </div>
 
       {}
-      {workspaces.length > 0 && (
+      {validWorkspaces.length > 0 && (
         <div className="flex-1 overflow-x-auto scrollbar-hidden pb-1">
           <div className="flex gap-1 min-w-0">
-            {workspaces.map((ws) => {
+            {validWorkspaces.map((ws) => {
               const isActive = activeWorkspaceId === ws.id;
               return (
                 <button
