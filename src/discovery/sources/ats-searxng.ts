@@ -1,5 +1,5 @@
 import type { Preferences } from '../../core/config.js';
-import type { JobSource, RawJobPosting, Track, ContractType, RemotePolicy, AtsType } from '../types.js';
+import type { JobSource, RawJobPosting, Track, ContractType, RemotePolicy } from '../types.js';
 
 const SEARXNG_BASE_URL = process.env.SEARXNG_URL ?? 'http://localhost:8080';
 
@@ -174,7 +174,6 @@ async function enrichFromAtsApi(url: string, atsType: keyof typeof ATS_SEARCH_QU
   try {
     let apiUrl: string;
     const parsed = new URL(url);
-    const hostname = parsed.hostname.toLowerCase();
     const pathname = parsed.pathname;
 
     if (atsType === 'greenhouse') {

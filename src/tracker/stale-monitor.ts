@@ -50,8 +50,6 @@ export async function checkStaleApplications(
   const now = Date.now();
   const stats: StaleMonitorStats = { scanned: 0, transitioned: 0, followUps: [], errors: [] };
 
-  const staleCutoffMs = now - cfg.staleAfterDays * 24 * 60 * 60 * 1000;
-
   const appliedApps = await repos.applicationsRepo.findByStatus('applied');
   stats.scanned = appliedApps.length;
 

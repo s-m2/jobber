@@ -29,6 +29,7 @@ export interface LLMOptions<T> {
   maxRetries?: number;
   retryDelayMs?: number;
   responseFormat?: 'json_object' | 'text';
+  plainText?: boolean;
 }
 
 const MODEL_PRICING: Record<string, { input: number; output: number }> = {
@@ -45,6 +46,56 @@ const MODEL_PRICING: Record<string, { input: number; output: number }> = {
   'claude-3-5-sonnet-20241022': { input: 3.0, output: 15.0 },
   'claude-3-haiku-20240307': { input: 0.25, output: 1.25 },
 };
+
+
+function isReasoningModel(model: string): boolean {
+  const lower = model.toLowerCase();
+  return lower.includes('nemotron') || lower.includes('reasoning') || lower.includes('r1') || lower.includes('o1');
+}
+
+function extractJsonObject(text: string): unknown {
+  const startIdx = text.indexOf('{');
+  if (startIdx === -1) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+
+  for (let i = startIdx; i < text.length; i++) {
+    const ch = text[i];
+
+    if (escape) {
+      escape = false;
+      continue;
+    }
+    if (ch === '\\') {
+      escape = true;
+      continue;
+    }
+    if (inString) {
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === '{') depth++;
+    if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        const candidate = text.slice(startIdx, i + 1);
+        try {
+          return JSON.parse(candidate);
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+
+  return null;
+}
 
 
 export class LLMClient {
@@ -101,10 +152,11 @@ export class LLMClient {
       userPrompt,
       tier = 'smart',
       temperature = 0.1,
-      maxTokens = 4096,
+      maxTokens = 6144,
       maxRetries = 3,
       retryDelayMs = 1000,
       responseFormat = 'text',
+      plainText = false,
     } = options;
 
     const model = this.getModel(tier);
@@ -120,7 +172,7 @@ export class LLMClient {
           ],
           temperature,
           max_tokens: maxTokens,
-          ...(responseFormat === 'json_object'
+          ...(responseFormat === 'json_object' && !isReasoningModel(model)
             ? { response_format: { type: 'json_object' } }
             : {}),
         });
@@ -131,25 +183,40 @@ export class LLMClient {
           content?: string;
           reasoning?: string;
         };
-        const content = message?.content;
+        let content = message?.content;
         if (!content) {
           const reasoning = message?.reasoning;
           if (reasoning && typeof reasoning === 'string' && reasoning.trim().length > 0) {
-            throw new Error(`Empty response from LLM (reasoning only, no content): ${reasoning.slice(0, 200)}`);
+            const extracted = extractJsonObject(reasoning);
+            if (extracted) {
+              content = JSON.stringify(extracted);
+            } else {
+              throw new Error(`Empty response from LLM (reasoning only, no content): ${reasoning.slice(0, 200)}`);
+            }
+          } else {
+            throw new Error('Empty response from LLM');
           }
-          throw new Error('Empty response from LLM');
         }
 
         let parsed: unknown;
-        try {
-          const cleaned = content
-            .trim()
-            .replace(/^```(?:json)?\s*\n?/i, '')
-            .replace(/\n?```\s*$/i, '')
-            .trim();
-          parsed = JSON.parse(cleaned);
-        } catch (e) {
-          throw new Error(`Failed to parse JSON response: ${(e as Error).message}`, { cause: e });
+        if (plainText) {
+          parsed = content;
+        } else {
+          try {
+            const cleaned = content
+              .trim()
+              .replace(/^```(?:json)?\s*\n?/i, '')
+              .replace(/\n?```\s*$/i, '')
+              .trim();
+            parsed = JSON.parse(cleaned);
+          } catch (e) {
+            const extracted = extractJsonObject(content);
+            if (extracted) {
+              parsed = extracted;
+            } else {
+              throw new Error(`Failed to parse JSON response: ${(e as Error).message}`, { cause: e });
+            }
+          }
         }
 
         const validated = schema.parse(parsed);
@@ -214,31 +281,4 @@ export class LLMClient {
 
 export function createLLMClient(overrides?: { fastModel?: string; smartModel?: string }): LLMClient {
   return new LLMClient(overrides);
-}
-
-let clientInstance: LLMClient | null = null;
-
-export function getLLMClient(): LLMClient {
-  if (!clientInstance) {
-    clientInstance = new LLMClient();
-  }
-  return clientInstance;
-}
-
-export function resetLLMClient(): void {
-  clientInstance = null;
-}
-
-
-export async function llmCall<T>(options: LLMOptions<T>): Promise<LLMResponse<T>> {
-  const client = getLLMClient();
-  return client.call(options);
-}
-
-export async function llmFastCall<T>(options: Omit<LLMOptions<T>, 'tier'>): Promise<LLMResponse<T>> {
-  return llmCall({ ...options, tier: 'fast' });
-}
-
-export async function llmSmartCall<T>(options: Omit<LLMOptions<T>, 'tier'>): Promise<LLMResponse<T>> {
-  return llmCall({ ...options, tier: 'smart' });
 }

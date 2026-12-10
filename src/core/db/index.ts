@@ -3,13 +3,10 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { mkdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getEnv } from '../config.js';
 import * as schema from './schema.js';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 
-let dbInstance: ReturnType<typeof drizzle> | null = null;
-let sqliteInstance: Database.Database | null = null;
 
 export interface DbHandle {
   db: ReturnType<typeof drizzle<typeof schema>>;
@@ -38,42 +35,6 @@ export function openDb(dbPath: string): DbHandle {
       sqlite.close();
     },
   };
-}
-
-
-export function getDb(dbPath?: string): ReturnType<typeof drizzle> {
-  if (dbInstance && !dbPath) return dbInstance;
-
-  const env = getEnv();
-  const path = dbPath ?? resolve(__dirname, '../../../', env.DATABASE_PATH);
-
-  if (sqliteInstance) {
-    sqliteInstance.close();
-  }
-
-  const handle = openDb(path);
-  sqliteInstance = handle.sqlite;
-  dbInstance = handle.db;
-  return dbInstance;
-}
-
-
-export function getSqlite(): Database.Database | null {
-  return sqliteInstance;
-}
-
-
-export function closeDb(): void {
-  if (sqliteInstance) {
-    sqliteInstance.close();
-    sqliteInstance = null;
-    dbInstance = null;
-  }
-}
-
-
-export function resetDb(): void {
-  closeDb();
 }
 
 export * from './schema.js';

@@ -1,7 +1,7 @@
 
 import type { Preferences } from '../../core/config.js';
-import type { JobSource, RawJobPosting, Track, ContractType, RemotePolicy, AtsType, JobSourceName } from '../types.js';
-import { normalizeContractType, normalizeRemotePolicy, detectAtsType } from '../types.js';
+import type { JobSource, RawJobPosting, Track, ContractType, AtsType, JobSourceName } from '../types.js';
+import { normalizeRemotePolicy, detectAtsType } from '../types.js';
 
 const SEARXNG_BASE_URL = process.env.SEARXNG_URL ?? 'http://localhost:8080';
 const CAMOFOX_BASE_URL = process.env.CAMOFOX_URL ?? 'http://localhost:9377';

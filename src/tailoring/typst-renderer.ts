@@ -30,39 +30,6 @@ export interface RenderOptions {
 }
 
 
-function formatDateForTypst(dateStr: string, isCurrent: boolean): string {
-  if (!dateStr) return '';
-  if (isCurrent) return `${formatMonthYear(dateStr)} – Present`;
-
-  const parts = dateStr.split('-');
-  if (parts.length === 2) {
-    return `${formatMonthYear(dateStr)} – ${formatMonthYear(dateStr)}`;
-  }
-  if (parts.length === 1 && /^\d{4}$/.test(parts[0]!)) {
-    return parts[0]!;
-  }
-  return dateStr;
-}
-
-function formatMonthYear(dateStr: string): string {
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
-  const parts = dateStr.split('-');
-  if (parts.length === 2) {
-    const year = parts[0]!;
-    const month = parseInt(parts[1]!, 10);
-    if (month >= 1 && month <= 12) {
-      return `${months[month - 1]} ${year}`;
-    }
-  }
-  if (parts.length === 1 && /^\d{4}$/.test(parts[0]!)) {
-    return parts[0]!;
-  }
-  return dateStr;
-}
-
 function escapeTypstString(str: string): string {
   return str
     .replace(/\\/g, '\\\\')

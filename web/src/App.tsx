@@ -1,10 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  LayoutDashboard,
   Kanban,
   Table,
-  Settings,
-  Share2,
   Plus,
   RefreshCw,
   BarChart3,
@@ -18,8 +15,8 @@ import { JobInspector } from './components/JobInspector';
 import { ReviewQueue } from './components/ReviewQueue';
 import { PublicStatsModal } from './components/PublicStatsModal';
 import { ScorePill, StatusPill } from './components/ScorePill';
-import { jobsApi, metricsApi } from './lib/api';
-import type { Job, Workspace, PublicMetrics } from './types';
+import { jobsApi } from './lib/api';
+import type { Job, Workspace } from './types';
 
 type ViewMode = 'kanban' | 'table' | 'review';
 
@@ -33,7 +30,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [filters, setFilters] = useState({
+  const [filters] = useState({
     status: '',
     source: '',
     search: '',
@@ -79,9 +76,9 @@ export default function App() {
 
   useEffect(() => {
     if (!activeWorkspaceId) {
-      Promise.resolve().then(() => setJobs([]));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset jobs when no workspace selected
+      setJobs([]);
     } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- loadJobs manages its own loading state
       void loadJobs();
     }
   }, [activeWorkspaceId, filters.status, filters.source, filters.search, filters.minScore, loadJobs]);
@@ -111,7 +108,7 @@ export default function App() {
   };
 
   const handleJobUpdated = useCallback(() => {
-    loadJobs();
+    void loadJobs();
   }, [loadJobs]);
 
   const handleRefresh = async () => {
@@ -122,15 +119,6 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const getFunnelStats = () => {
-    const byStatus: Record<string, number> = {};
-    for (const job of displayJobs) {
-      const status = job.application?.status ?? 'discovered';
-      byStatus[status] = (byStatus[status] || 0) + 1;
-    }
-    return byStatus;
   };
 
   if (loading) {
@@ -160,7 +148,7 @@ export default function App() {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={handleRefresh}
+            onClick={() => { void handleRefresh(); }}
             className="w-8 h-8 rounded-lg bg-secondary hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition-colors"
             title="Refresh"
           >
@@ -174,7 +162,7 @@ export default function App() {
             <BarChart3 className="w-4 h-4" />
           </button>
           <button
-            onClick={handleRefresh}
+            onClick={() => { void handleRefresh(); }}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-secondary hover:bg-slate-700 text-xs font-medium text-slate-300 transition-colors"
           >
             <Plus className="w-3 h-3" />

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { type LLMClient } from '../core/llm.js';
-import type { CandidateProfile, FactInventory, ExperienceEntry, EducationEntry } from '../core/profile-parser.js';
-import type { TailoredResume, TailoredExperienceEntry } from './resume-tailor.js';
+import type { CandidateProfile, FactInventory } from '../core/profile-parser.js';
+import type { TailoredResume } from './resume-tailor.js';
 
 
 export const FactCheckResultSchema = z.object({

@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-process.env.OPENROUTER_API_KEY ??= 'test-key';
+
+// Set required environment variable BEFORE any imports that might load config
+vi.hoisted(() => {
+  process.env.OPENROUTER_API_KEY = 'test-key';
+});
+
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -465,27 +470,11 @@ describe('Coverage Boost - JustJoinSource', () => {
 });
 
 // src/core/db/index.ts
-import { openDb, getDb, getSqlite, closeDb, resetDb } from '../src/core/db/index.js';
+import { openDb } from '../src/core/db/index.js';
 
 describe('Coverage Boost - Database Index', () => {
   it('should export openDb function', () => {
     expect(typeof openDb).toBe('function');
-  });
-
-  it('should export getDb function', () => {
-    expect(typeof getDb).toBe('function');
-  });
-
-  it('should export getSqlite function', () => {
-    expect(typeof getSqlite).toBe('function');
-  });
-
-  it('should export closeDb function', () => {
-    expect(typeof closeDb).toBe('function');
-  });
-
-  it('should export resetDb function', () => {
-    expect(typeof resetDb).toBe('function');
   });
 
   it('should open and close a database', () => {
@@ -496,23 +485,12 @@ describe('Coverage Boost - Database Index', () => {
     expect(handle.sqlite).toBeDefined();
     handle.close();
   });
-
-  it('should get database instance', () => {
-    const testDbPath = resolve(tmpdir(), `jobber-test-${ulid()}`, 'jobber.db');
-    mkdirSync(resolve(testDbPath, '..'), { recursive: true });
-    const db = getDb(testDbPath);
-    expect(db).toBeDefined();
-    closeDb();
-  });
 });
 
 // src/core/db/repositories.ts
-import { 
-  jobsRepo, evaluationsRepo, applicationsRepo, applicationEventsRepo, 
-  emailsRepo, qaMemoryRepo, runsRepo,
+import {
   isValidTransition, getValidNextStatuses,
   createRepositories,
-  getApplicationWithDetails
 } from '../src/core/db/repositories.js';
 import type { ApplicationStatus } from '../src/core/db/schema.js';
 
@@ -521,13 +499,14 @@ describe('Coverage Boost - Repositories', () => {
   let testSqlite: Database.Database;
   let repos: ReturnType<typeof createRepositories>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     const testDbPath = resolve(tmpdir(), `jobber-test-${ulid()}`, 'jobber.db');
     mkdirSync(resolve(testDbPath, '..'), { recursive: true });
     testSqlite = new Database(testDbPath);
     testSqlite.pragma('journal_mode = WAL');
     testSqlite.pragma('foreign_keys = ON');
     testDb = drizzle(testSqlite, { schema });
+    await migrate(testDb, { migrationsFolder: resolve(process.cwd(), 'drizzle') });
     repos = createRepositories(testDb, testSqlite);
   });
 
@@ -563,9 +542,9 @@ describe('Coverage Boost - Repositories', () => {
     expect(repos.runsRepo).toBeDefined();
   });
 
-  it('should test global jobsRepo methods', async () => {
+  it('should test global repos.jobsRepo methods', async () => {
     const uniqueId = ulid();
-    const job = await jobsRepo.create({
+    const job = await repos.jobsRepo.create({
       source: 'greenhouse',
       externalId: 'ext-1',
       url: 'https://test.com/1',
@@ -587,20 +566,20 @@ describe('Coverage Boost - Repositories', () => {
     });
     expect(job.id).toBeDefined();
 
-    const found = await jobsRepo.findById(job.id);
+    const found = await repos.jobsRepo.findById(job.id);
     expect(found).toBeDefined();
     expect(found?.company).toBe(`TestCorp-${uniqueId}`);
 
-    const allJobs = await jobsRepo.findAll({ limit: 10 });
+    const allJobs = await repos.jobsRepo.findAll({ limit: 10 });
     expect(allJobs.length).toBeGreaterThan(0);
 
-    const count = await jobsRepo.count();
+    const count = await repos.jobsRepo.count();
     expect(count).toBeGreaterThan(0);
   });
 
-  it('should test evaluationsRepo methods', async () => {
+  it('should test repos.evaluationsRepo methods', async () => {
     const uniqueId = ulid();
-    const job = await jobsRepo.create({
+    const job = await repos.jobsRepo.create({
       source: 'greenhouse',
       externalId: 'ext-2',
       url: 'https://test.com/2',
@@ -631,21 +610,21 @@ describe('Coverage Boost - Repositories', () => {
       evaluatedAt: Date.now(),
     };
 
-    const evalCreated = await evaluationsRepo.create(evalData);
+    const evalCreated = await repos.evaluationsRepo.create(evalData);
     expect(evalCreated.id).toBeDefined();
     expect(evalCreated.score).toBe(85);
 
-    const found = await evaluationsRepo.findByJobId(job.id);
+    const found = await repos.evaluationsRepo.findByJobId(job.id);
     expect(found).toBeDefined();
     expect(found?.score).toBe(85);
 
-    const passed = await evaluationsRepo.findPassed(80);
+    const passed = await repos.evaluationsRepo.findPassed(80);
     expect(passed.length).toBeGreaterThan(0);
   });
 
-  it('should test applicationsRepo methods', async () => {
+  it('should test repos.applicationsRepo methods', async () => {
     const uniqueId = ulid();
-    const job = await jobsRepo.create({
+    const job = await repos.jobsRepo.create({
       source: 'greenhouse',
       externalId: 'ext-3',
       url: 'https://test.com/3',
@@ -666,23 +645,23 @@ describe('Coverage Boost - Repositories', () => {
       discoveredAt: Date.now(),
     });
 
-    const app = await applicationsRepo.create({ jobId: job.id, status: 'discovered', lastEventAt: Date.now() });
+    const app = await repos.applicationsRepo.create({ jobId: job.id, status: 'discovered', lastEventAt: Date.now() });
     expect(app.id).toBeDefined();
     expect(app.status).toBe('discovered');
 
-    const found = await applicationsRepo.findById(app.id);
+    const found = await repos.applicationsRepo.findById(app.id);
     expect(found).toBeDefined();
 
-    const byStatus = await applicationsRepo.findByStatus('discovered');
+    const byStatus = await repos.applicationsRepo.findByStatus('discovered');
     expect(byStatus.length).toBeGreaterThan(0);
 
-    const transitioned = await applicationsRepo.transitionStatus(app.id, 'shortlisted');
+    const transitioned = await repos.applicationsRepo.transitionStatus(app.id, 'shortlisted');
     expect(transitioned.application.status).toBe('shortlisted');
   });
 
-  it('should test applicationEventsRepo methods', async () => {
+  it('should test repos.applicationEventsRepo methods', async () => {
     const uniqueId = ulid();
-    const job = await jobsRepo.create({
+    const job = await repos.jobsRepo.create({
       source: 'greenhouse',
       externalId: 'ext-4',
       url: 'https://test.com/4',
@@ -703,8 +682,8 @@ describe('Coverage Boost - Repositories', () => {
       discoveredAt: Date.now(),
     });
 
-    const app = await applicationsRepo.create({ jobId: job.id, status: 'discovered', lastEventAt: Date.now() });
-    const event = await applicationEventsRepo.create({
+    const app = await repos.applicationsRepo.create({ jobId: job.id, status: 'discovered', lastEventAt: Date.now() });
+    const event = await repos.applicationEventsRepo.create({
       applicationId: app.id,
       eventType: 'status_changed',
       source: 'pipeline',
@@ -713,7 +692,7 @@ describe('Coverage Boost - Repositories', () => {
     });
     expect(event.id).toBeDefined();
 
-    const events = await applicationEventsRepo.findByApplicationId(app.id);
+    const events = await repos.applicationEventsRepo.findByApplicationId(app.id);
     expect(events.length).toBeGreaterThan(0);
   });
 });
@@ -944,15 +923,11 @@ describe('Coverage Boost - Config', () => {
 });
 
 // src/core/profile-parser.ts
-import { parseCV, resetProfileCache } from '../src/core/profile-parser.js';
+import { parseCV } from '../src/core/profile-parser.js';
 
 describe('Coverage Boost - Profile Parser', () => {
   it('should export parseCV function', () => {
     expect(typeof parseCV).toBe('function');
-  });
-
-  it('should export resetProfileCache function', () => {
-    expect(typeof resetProfileCache).toBe('function');
   });
 });
 

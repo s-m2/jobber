@@ -1,13 +1,9 @@
 import {
-  Plus,
   Briefcase,
   FileText,
   Clock,
   CheckCircle,
   XCircle,
-  AlertCircle,
-  ExternalLink,
-  ChevronRight,
 } from 'lucide-react';
 import { useState } from 'react';
 import { ScorePill, StatusPill } from './ScorePill';
@@ -127,7 +123,7 @@ export function KanbanBoard({ jobs, onJobSelect }: KanbanBoardProps) {
     columns.get(col)!.push(job);
   }
 
-  for (const [colId, jobsList] of columns) {
+  for (const [, jobsList] of columns) {
     jobsList.sort((a, b) => b.discoveredAt - a.discoveredAt);
   }
 
@@ -198,7 +194,7 @@ interface JobCardProps {
   onToggleExpand: () => void;
 }
 
-function JobCard({ job, isExpanded, onSelect, onToggleExpand }: JobCardProps) {
+function JobCard({ job, isExpanded, onSelect }: JobCardProps) {
   const app = job.application;
   const evalData = job.evaluation;
 

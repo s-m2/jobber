@@ -16,21 +16,23 @@ vi.mock('openai', () => {
   };
 });
 
-import { getLLMClient, resetLLMClient, llmCall, llmFastCall, llmSmartCall } from '../src/core/llm.js';
+import { createLLMClient, type LLMClient } from '../src/core/llm.js';
 
 describe('LLM Client', () => {
+  let llm: LLMClient;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    resetLLMClient();
+    llm = createLLMClient();
     // Set required env
     process.env.OPENROUTER_API_KEY = 'test-key';
   });
 
   afterEach(() => {
-    resetLLMClient();
+    vi.clearAllMocks();
   });
 
-  describe('llmCall', () => {
+  describe('llm.call', () => {
     const testSchema = z.object({
       name: z.string(),
       age: z.number(),
@@ -43,7 +45,7 @@ describe('LLM Client', () => {
         model: 'gpt-4o-mini',
       });
 
-      const result = await llmCall({
+      const result = await llm.call({
         schema: testSchema,
         systemPrompt: 'You are a helpful assistant.',
         userPrompt: 'Return JSON with name and age.',
@@ -65,7 +67,7 @@ describe('LLM Client', () => {
         model: 'gpt-4o',
       });
 
-      const result = await llmCall({
+      const result = await llm.call({
         schema: testSchema,
         systemPrompt: 'Test',
         userPrompt: 'Test',
@@ -84,7 +86,7 @@ describe('LLM Client', () => {
       });
 
       await expect(
-        llmCall({
+        llm.call({
           schema: testSchema,
           systemPrompt: 'Test',
           userPrompt: 'Test',
@@ -100,7 +102,7 @@ describe('LLM Client', () => {
       });
 
       await expect(
-        llmCall({
+        llm.call({
           schema: testSchema,
           systemPrompt: 'Test',
           userPrompt: 'Test',
@@ -117,7 +119,7 @@ describe('LLM Client', () => {
       });
 
       await expect(
-        llmCall({
+        llm.call({
           schema: testSchema,
           systemPrompt: 'Test',
           userPrompt: 'Test',
@@ -135,7 +137,7 @@ describe('LLM Client', () => {
           model: 'gpt-4o-mini',
         });
 
-      const result = await llmCall({
+      const result = await llm.call({
         schema: testSchema,
         systemPrompt: 'Test',
         userPrompt: 'Test',
@@ -151,7 +153,7 @@ describe('LLM Client', () => {
       mockCreate.mockRejectedValue(new Error('Persistent network error'));
 
       await expect(
-        llmCall({
+        llm.call({
           schema: testSchema,
           systemPrompt: 'Test',
           userPrompt: 'Test',
@@ -171,7 +173,7 @@ describe('LLM Client', () => {
       });
 
       await expect(
-        llmCall({
+        llm.call({
           schema: testSchema,
           systemPrompt: 'Test',
           userPrompt: 'Test',
@@ -183,34 +185,36 @@ describe('LLM Client', () => {
     });
   });
 
-  describe('llmFastCall / llmSmartCall', () => {
-    it('llmFastCall should use fast tier', async () => {
+  describe('tier selection', () => {
+    it('should use fast tier when specified', async () => {
       mockCreate.mockResolvedValueOnce({
         choices: [{ message: { content: '{"result": "fast"}' } }],
         usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
         model: 'gpt-4o-mini',
       });
 
-      const result = await llmFastCall({
+      const result = await llm.call({
         schema: z.object({ result: z.string() }),
         systemPrompt: 'Test',
         userPrompt: 'Test',
+        tier: 'fast',
       });
 
       expect(result.tier).toBe('fast');
     });
 
-    it('llmSmartCall should use smart tier', async () => {
+    it('should use smart tier when specified', async () => {
       mockCreate.mockResolvedValueOnce({
         choices: [{ message: { content: '{"result": "smart"}' } }],
         usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
         model: 'gpt-4o',
       });
 
-      const result = await llmSmartCall({
+      const result = await llm.call({
         schema: z.object({ result: z.string() }),
         systemPrompt: 'Test',
         userPrompt: 'Test',
+        tier: 'smart',
       });
 
       expect(result.tier).toBe('smart');
@@ -219,8 +223,7 @@ describe('LLM Client', () => {
 
   describe('Cost Tracking', () => {
     it('should accumulate total usage across calls', async () => {
-      resetLLMClient();
-      const client = getLLMClient();
+      const client = createLLMClient();
 
       mockCreate
         .mockResolvedValueOnce({
@@ -256,8 +259,7 @@ describe('LLM Client', () => {
     });
 
     it('should reset total usage', async () => {
-      resetLLMClient();
-      const client = getLLMClient();
+      const client = createLLMClient();
 
       mockCreate.mockResolvedValueOnce({
         choices: [{ message: { content: '{"v": 1}' } }],
@@ -283,8 +285,7 @@ describe('LLM Client', () => {
 
   describe('Model Pricing', () => {
     it('should calculate cost for known models', async () => {
-      resetLLMClient();
-      const client = getLLMClient();
+      const client = createLLMClient();
 
       mockCreate.mockResolvedValueOnce({
         choices: [{ message: { content: '{"v": 1}' } }],
@@ -306,8 +307,7 @@ describe('LLM Client', () => {
     });
 
     it('should use fallback pricing for unknown models', async () => {
-      resetLLMClient();
-      const client = getLLMClient();
+      const client = createLLMClient();
 
       mockCreate.mockResolvedValueOnce({
         choices: [{ message: { content: '{"v": 1}' } }],
