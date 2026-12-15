@@ -1,5 +1,5 @@
 
-import type { JobSource, RawJobPosting, ContractType, RemotePolicy } from '../types.js';
+import type { JobSource, RawJobPosting, ContractType } from '../types.js';
 import type { Preferences } from '../../core/config.js';
 import { normalizeContractType, normalizeRemotePolicy, detectAtsType } from '../types.js';
 

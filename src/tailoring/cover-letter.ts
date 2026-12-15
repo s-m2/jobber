@@ -120,17 +120,16 @@ Return JSON: { "markdown": "string" }`;
 export async function generateCoverLetter(options: CoverLetterOptions, llm: LLMClient): Promise<CoverLetter> {
   const jobDescriptionHash = hashString(`${options.job.title}|${options.job.company}|${options.job.description}`);
 
-  const result = await llm.call<{ markdown: string }>({
-    schema: z.object({ markdown: z.string().min(100).max(2000) }),
-    responseFormat: 'json_object',
+  const result = await llm.call<string>({
+    schema: z.string().min(100).max(5000),
+    plainText: true,
     systemPrompt:
-      'You are an expert cover letter writer. Write grounded, tailored cover letters that only reference facts from the candidate\'s CV. Never invent skills, experiences, or achievements. Return a JSON object with a "markdown" string.',
+      'You are an expert cover letter writer. Write grounded, tailored cover letters that only reference facts from the candidate\'s CV. Never invent skills, experiences, or achievements. Return plain text only, no JSON.',
     userPrompt: buildCoverLetterPrompt(options),
     temperature: 0.4,
-    maxTokens: 4096,
   });
 
-  const markdown = stripCoverLetterHeaders(result.data.markdown);
+  const markdown = stripCoverLetterHeaders(result.data);
 
   const coverLetter: CoverLetter = {
     markdown,
@@ -185,22 +184,11 @@ export function verifyCoverLetter(
   const text = coverLetter.markdown.toLowerCase();
 
   const knownEmployers = new Set(profile.experience.map((e) => e.company.toLowerCase()));
-  const knownSkills = new Set([
-    ...profile.skills.languages,
-    ...profile.skills.frontend,
-    ...profile.skills.backend,
-    ...profile.skills.databases,
-    ...profile.skills.cloudDevOps,
-    ...profile.skills.testing,
-    ...profile.skills.architecture,
-    ...profile.skills.other,
-  ].map((s) => s.toLowerCase()));
   const knownDegrees = new Set(profile.education.map((e) => e.degree.toLowerCase()));
-  const knownInstitutions = new Set(profile.education.map((e) => e.institution.toLowerCase()));
 
   for (const employer of knownEmployers) {
+    // eslint-disable-next-line no-empty -- Intentional empty block
     if (!text.includes(employer.toLowerCase()) && employer.length > 3) {
-      // eslint-disable-next-line no-empty -- Intentional empty block
     }
   }
 
@@ -229,8 +217,8 @@ export function verifyCoverLetter(
   }
 
   for (const degree of knownDegrees) {
+    // eslint-disable-next-line no-empty -- Intentional empty block
     if (text.includes(degree)) {
-      // eslint-disable-next-line no-empty -- Intentional empty block
     }
   }
 

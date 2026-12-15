@@ -1,5 +1,5 @@
 import type { Preferences } from '../../core/config.js';
-import type { JobSource, RawJobPosting, Track, ContractType, RemotePolicy, AtsType } from '../types.js';
+import type { JobSource, RawJobPosting, ContractType, RemotePolicy, AtsType } from '../types.js';
 
 const ALGOLIA_API_URL = 'https://hn.algolia.com/api/v1';
 const HIRING_THREAD_QUERY = 'who is hiring';
@@ -29,29 +29,6 @@ interface AlgoliaSearchResponse {
   params: string;
   processingTimeMS: number;
 }
-
-
-const HN_REMOTE_CONTRACT_KEYWORDS = [
-  'remote',
-  'distributed',
-  'anywhere',
-  'worldwide',
-  'global',
-  '1099',
-  'c2c',
-  'b2b',
-  'eor',
-  'employer of record',
-  'contractor',
-  'contract',
-  'freelance',
-  'international',
-  'poland',
-  'krakow',
-  'warsaw',
-  'europe',
-  'eu',
-];
 
 
 const HN_TITLE_KEYWORDS = [

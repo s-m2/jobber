@@ -50,7 +50,6 @@ describe('Config Module', () => {
         expect(result.data.OPENAI_BASE_URL).toBe('https://openrouter.ai/api/v1');
         expect(result.data.FAST_MODEL).toBe('openrouter/auto');
         expect(result.data.SMART_MODEL).toBe('openrouter/auto');
-        expect(result.data.DATABASE_PATH).toBe('data/jobber.db');
         expect(result.data.CAMOFOX_URL).toBe('http://localhost:9377');
         expect(result.data.SEARXNG_URL).toBe('http://localhost:8080');
         expect(result.data.SERVER_PORT).toBe(3456);

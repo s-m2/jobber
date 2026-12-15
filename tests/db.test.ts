@@ -7,18 +7,10 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as schema from '../src/core/db/schema.js';
 import {
-  jobsRepo,
-  evaluationsRepo,
-  applicationsRepo,
-  applicationEventsRepo,
-  emailsRepo,
-  qaMemoryRepo,
-  runsRepo,
   isValidTransition,
   getValidNextStatuses,
-  getApplicationWithDetails,
+  createRepositories,
 } from '../src/core/db/repositories.js';
-import { getDb, getSqlite } from '../src/core/db/index.js';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 
@@ -28,27 +20,21 @@ function createTestDb() {
   sqlite.pragma('journal_mode = WAL');
   sqlite.pragma('foreign_keys = ON');
   const db = drizzle(sqlite, { schema });
-  
+
   // Run migrations
   const migrationsFolder = resolve(__dirname, '../drizzle');
   migrate(db, { migrationsFolder });
-  
+
   return { sqlite, db };
 }
 
 let testDb: ReturnType<typeof createTestDb>;
-
-// Mock the database functions to use our test database
-vi.mock('../src/core/db/index.js', () => ({
-  getDb: (dbPath?: string) => testDb.db,
-  getSqlite: () => testDb.sqlite,
-  closeDb: () => {},
-  resetDb: () => {},
-}));
+let repos: ReturnType<typeof createRepositories>;
 
 describe('Database Schema & Repositories', () => {
   beforeEach(() => {
     testDb = createTestDb();
+    repos = createRepositories(testDb.db, testDb.sqlite);
   });
 
   afterEach(() => {
@@ -93,7 +79,7 @@ describe('Database Schema & Repositories', () => {
     });
 
     it('should return valid next statuses', () => {
-      expect(getValidNextStatuses('discovered')).toEqual(['rejected_by_filter', 'shortlisted']);
+      expect(getValidNextStatuses('discovered')).toEqual(['rejected_by_filter', 'shortlisted', 'tailored']);
       expect(getValidNextStatuses('shortlisted')).toEqual(['tailored', 'skipped', 'withdrawn']);
       expect(getValidNextStatuses('applied')).toEqual(['no_response', 'interviewing', 'rejected', 'withdrawn']);
       expect(getValidNextStatuses('offer')).toEqual([]);
@@ -102,7 +88,7 @@ describe('Database Schema & Repositories', () => {
 
   describe('Jobs Repository', () => {
     it('should create and find a job', async () => {
-      const job = await jobsRepo.create({
+      const job = await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-123',
         url: 'https://example.com/job/123',
@@ -127,13 +113,13 @@ describe('Database Schema & Repositories', () => {
       expect(job.company).toBe('Test Company');
       expect(job.dedupHash).toBe('abc123');
 
-      const found = await jobsRepo.findById(job.id);
+      const found = await repos.jobsRepo.findById(job.id);
       expect(found).toEqual(job);
     });
 
     it('should upsert job by dedupHash', async () => {
       const now = Date.now();
-      const job1 = await jobsRepo.upsert({
+      const job1 = await repos.jobsRepo.upsert({
         source: 'greenhouse',
         externalId: 'ext-123',
         url: 'https://example.com/job/123',
@@ -155,7 +141,7 @@ describe('Database Schema & Repositories', () => {
       });
 
       // Upsert with same dedupHash but different title
-      const job2 = await jobsRepo.upsert({
+      const job2 = await repos.jobsRepo.upsert({
         source: 'greenhouse',
         externalId: 'ext-123',
         url: 'https://example.com/job/123',
@@ -182,7 +168,7 @@ describe('Database Schema & Repositories', () => {
     });
 
     it('should find jobs with filters', async () => {
-      await jobsRepo.create({
+      await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-1',
         url: 'https://example.com/job/1',
@@ -200,7 +186,7 @@ describe('Database Schema & Repositories', () => {
         discoveredAt: Date.now() - 1000,
       });
 
-      await jobsRepo.create({
+      await repos.jobsRepo.create({
         source: 'lever',
         externalId: 'ext-2',
         url: 'https://example.com/job/2',
@@ -218,15 +204,15 @@ describe('Database Schema & Repositories', () => {
         discoveredAt: Date.now(),
       });
 
-      const usJobs = await jobsRepo.findAll({ track: 'us_remote' });
+      const usJobs = await repos.jobsRepo.findAll({ track: 'us_remote' });
       expect(usJobs).toHaveLength(1);
       expect(usJobs[0]!.track).toBe('us_remote');
 
-      const plJobs = await jobsRepo.findAll({ track: 'pl_eu_english' });
+      const plJobs = await repos.jobsRepo.findAll({ track: 'pl_eu_english' });
       expect(plJobs).toHaveLength(1);
       expect(plJobs[0]!.track).toBe('pl_eu_english');
 
-      const greenhouseJobs = await jobsRepo.findAll({ source: 'greenhouse' });
+      const greenhouseJobs = await repos.jobsRepo.findAll({ source: 'greenhouse' });
       expect(greenhouseJobs).toHaveLength(1);
       expect(greenhouseJobs[0]!.source).toBe('greenhouse');
     });
@@ -236,7 +222,7 @@ describe('Database Schema & Repositories', () => {
     let jobId: string;
 
     beforeEach(async () => {
-      const job = await jobsRepo.create({
+      const job = await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-123',
         url: 'https://example.com/job/123',
@@ -257,7 +243,7 @@ describe('Database Schema & Repositories', () => {
     });
 
     it('should create and find evaluation', async () => {
-      const eval_ = await evaluationsRepo.create({
+      const eval_ = await repos.evaluationsRepo.create({
         jobId,
         eligibilityVerdict: 'pass',
         disqualificationReasonsJson: JSON.stringify([]),
@@ -271,12 +257,12 @@ describe('Database Schema & Repositories', () => {
       expect(eval_.jobId).toBe(jobId);
       expect(eval_.score).toBe(85);
 
-      const found = await evaluationsRepo.findByJobId(jobId);
+      const found = await repos.evaluationsRepo.findByJobId(jobId);
       expect(found).toEqual(eval_);
     });
 
     it('should upsert evaluation by jobId', async () => {
-      await evaluationsRepo.upsert({
+      await repos.evaluationsRepo.upsert({
         jobId,
         eligibilityVerdict: 'borderline',
         disqualificationReasonsJson: JSON.stringify(['Missing skill']),
@@ -286,7 +272,7 @@ describe('Database Schema & Repositories', () => {
         evaluatedAt: Date.now(),
       });
 
-      const updated = await evaluationsRepo.upsert({
+      const updated = await repos.evaluationsRepo.upsert({
         jobId,
         eligibilityVerdict: 'pass',
         disqualificationReasonsJson: JSON.stringify([]),
@@ -301,7 +287,7 @@ describe('Database Schema & Repositories', () => {
     });
 
     it('should find passed evaluations with min score', async () => {
-      await evaluationsRepo.create({
+      await repos.evaluationsRepo.create({
         jobId,
         eligibilityVerdict: 'pass',
         disqualificationReasonsJson: JSON.stringify([]),
@@ -312,7 +298,7 @@ describe('Database Schema & Repositories', () => {
       });
 
       // Create another job with lower score
-      const job2 = await jobsRepo.create({
+      const job2 = await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-456',
         url: 'https://example.com/job/456',
@@ -330,7 +316,7 @@ describe('Database Schema & Repositories', () => {
         discoveredAt: Date.now(),
       });
 
-      await evaluationsRepo.create({
+      await repos.evaluationsRepo.create({
         jobId: job2.id,
         eligibilityVerdict: 'pass',
         disqualificationReasonsJson: JSON.stringify([]),
@@ -340,7 +326,7 @@ describe('Database Schema & Repositories', () => {
         evaluatedAt: Date.now(),
       });
 
-      const highScore = await evaluationsRepo.findPassed(80);
+      const highScore = await repos.evaluationsRepo.findPassed(80);
       expect(highScore).toHaveLength(1);
       expect(highScore[0]!.score).toBe(85);
     });
@@ -350,7 +336,7 @@ describe('Database Schema & Repositories', () => {
     let jobId: string;
 
     beforeEach(async () => {
-      const job = await jobsRepo.create({
+      const job = await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-123',
         url: 'https://example.com/job/123',
@@ -371,7 +357,7 @@ describe('Database Schema & Repositories', () => {
     });
 
     it('should create application with discovered status', async () => {
-      const app = await applicationsRepo.create({
+      const app = await repos.applicationsRepo.create({
         jobId,
         status: 'discovered',
         lastEventAt: Date.now(),
@@ -384,54 +370,54 @@ describe('Database Schema & Repositories', () => {
     });
 
     it('should find application by jobId', async () => {
-      await applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
-      const found = await applicationsRepo.findByJobId(jobId);
+      await repos.applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
+      const found = await repos.applicationsRepo.findByJobId(jobId);
       expect(found).toBeDefined();
       expect(found!.jobId).toBe(jobId);
     });
 
     it('should transition status with event logging', async () => {
-      const app = await applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
+      const app = await repos.applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
 
       // Transition to shortlisted
-      const { application: app1, event: event1 } = await applicationsRepo.transitionStatus(app.id, 'shortlisted');
+      const { application: app1, event: event1 } = await repos.applicationsRepo.transitionStatus(app.id, 'shortlisted');
       expect(app1.status).toBe('shortlisted');
       expect(event1.eventType).toBe('status_changed');
       expect(JSON.parse(event1.payloadJson).fromStatus).toBe('discovered');
       expect(JSON.parse(event1.payloadJson).toStatus).toBe('shortlisted');
 
       // Transition to tailored
-      const { application: app2, event: event2 } = await applicationsRepo.transitionStatus(app1.id, 'tailored');
+      const { application: app2, event: event2 } = await repos.applicationsRepo.transitionStatus(app1.id, 'tailored');
       expect(app2.status).toBe('tailored');
       expect(event2.eventType).toBe('tailored');
 
       // Transition to applying
-      const { application: app3, event: event3 } = await applicationsRepo.transitionStatus(app2.id, 'applying');
+      const { application: app3, event: event3 } = await repos.applicationsRepo.transitionStatus(app2.id, 'applying');
       expect(app3.status).toBe('applying');
       expect(event3.eventType).toBe('apply_attempt');
 
       // Transition to applied
-      const { application: app4, event: event4 } = await applicationsRepo.transitionStatus(app3.id, 'applied');
+      const { application: app4, event: event4 } = await repos.applicationsRepo.transitionStatus(app3.id, 'applied');
       expect(app4.status).toBe('applied');
       expect(event4.eventType).toBe('apply_attempt');
       expect(app4.appliedAt).toBeDefined();
     });
 
     it('should reject invalid transitions', async () => {
-      const app = await applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
+      const app = await repos.applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
 
       // discovered -> applied is invalid
-      await expect(applicationsRepo.transitionStatus(app.id, 'applied')).rejects.toThrow('Invalid status transition');
+      await expect(repos.applicationsRepo.transitionStatus(app.id, 'applied')).rejects.toThrow('Invalid status transition');
     });
 
     it('should transition to needs_review and back', async () => {
-      const app = await applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
-      await applicationsRepo.transitionStatus(app.id, 'shortlisted');
-      await applicationsRepo.transitionStatus(app.id, 'tailored');
-      await applicationsRepo.transitionStatus(app.id, 'applying');
+      const app = await repos.applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
+      await repos.applicationsRepo.transitionStatus(app.id, 'shortlisted');
+      await repos.applicationsRepo.transitionStatus(app.id, 'tailored');
+      await repos.applicationsRepo.transitionStatus(app.id, 'applying');
 
       // Transition to needs_review
-      const { application: app1, event: event1 } = await applicationsRepo.transitionStatus(app.id, 'needs_review', {
+      const { application: app1, event: event1 } = await repos.applicationsRepo.transitionStatus(app.id, 'needs_review', {
         payload: { reason: 'CAPTCHA detected' },
       });
       expect(app1.status).toBe('needs_review');
@@ -439,15 +425,15 @@ describe('Database Schema & Repositories', () => {
       expect(JSON.parse(event1.payloadJson).reason).toBe('CAPTCHA detected');
 
       // Resolve needs_review -> applying
-      const { application: app2, event: event2 } = await applicationsRepo.transitionStatus(app1.id, 'applying');
+      const { application: app2, event: event2 } = await repos.applicationsRepo.transitionStatus(app1.id, 'applying');
       expect(app2.status).toBe('applying');
       expect(event2.eventType).toBe('status_changed');
     });
 
     it('should find applications by status', async () => {
-      await applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
+      await repos.applicationsRepo.create({ jobId, status: 'discovered', lastEventAt: Date.now() });
       
-      const job2 = await jobsRepo.create({
+      const job2 = await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-456',
         url: 'https://example.com/job/456',
@@ -464,13 +450,13 @@ describe('Database Schema & Repositories', () => {
         dedupHash: 'app-hash-2',
         discoveredAt: Date.now(),
       });
-      await applicationsRepo.create({ jobId: job2.id, status: 'applied', lastEventAt: Date.now() });
+      await repos.applicationsRepo.create({ jobId: job2.id, status: 'applied', lastEventAt: Date.now() });
 
-      const discovered = await applicationsRepo.findByStatus('discovered');
+      const discovered = await repos.applicationsRepo.findByStatus('discovered');
       expect(discovered).toHaveLength(1);
       expect(discovered[0]!.status).toBe('discovered');
 
-      const applied = await applicationsRepo.findByStatus('applied');
+      const applied = await repos.applicationsRepo.findByStatus('applied');
       expect(applied).toHaveLength(1);
       expect(applied[0]!.status).toBe('applied');
     });
@@ -480,7 +466,7 @@ describe('Database Schema & Repositories', () => {
     let appId: string;
 
     beforeEach(async () => {
-      const job = await jobsRepo.create({
+      const job = await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-123',
         url: 'https://example.com/job/123',
@@ -497,12 +483,12 @@ describe('Database Schema & Repositories', () => {
         dedupHash: 'event-hash-1',
         discoveredAt: Date.now(),
       });
-      const app = await applicationsRepo.create({ jobId: job.id, status: 'discovered', lastEventAt: Date.now() });
+      const app = await repos.applicationsRepo.create({ jobId: job.id, status: 'discovered', lastEventAt: Date.now() });
       appId = app.id;
     });
 
     it('should create and find events by applicationId', async () => {
-      await applicationEventsRepo.create({
+      await repos.applicationEventsRepo.create({
         applicationId: appId,
         eventType: 'status_changed',
         source: 'pipeline',
@@ -510,7 +496,7 @@ describe('Database Schema & Repositories', () => {
         createdAt: Date.now(),
       });
 
-      await applicationEventsRepo.create({
+      await repos.applicationEventsRepo.create({
         applicationId: appId,
         eventType: 'tailored',
         source: 'pipeline',
@@ -518,7 +504,7 @@ describe('Database Schema & Repositories', () => {
         createdAt: Date.now() + 1000,
       });
 
-      const events = await applicationEventsRepo.findByApplicationId(appId);
+      const events = await repos.applicationEventsRepo.findByApplicationId(appId);
       expect(events).toHaveLength(2);
       expect(events[0]!.eventType).toBe('status_changed');
       expect(events[1]!.eventType).toBe('tailored');
@@ -529,7 +515,7 @@ describe('Database Schema & Repositories', () => {
 
   describe('Emails Repository', () => {
     it('should create and upsert email by messageId', async () => {
-      const email = await emailsRepo.create({
+      const email = await repos.emailsRepo.create({
         imapUid: 1,
         messageId: '<msg-1@example.com>',
         fromAddress: 'recruiter@company.com',
@@ -544,7 +530,7 @@ describe('Database Schema & Repositories', () => {
       expect(email.messageId).toBe('<msg-1@example.com>');
 
       // Upsert with same messageId
-      const updated = await emailsRepo.upsert({
+      const updated = await repos.emailsRepo.upsert({
         imapUid: 2,
         messageId: '<msg-1@example.com>',
         fromAddress: 'recruiter@company.com',
@@ -560,7 +546,7 @@ describe('Database Schema & Repositories', () => {
     });
 
     it('should find emails by classification', async () => {
-      await emailsRepo.create({
+      await repos.emailsRepo.create({
         imapUid: 1,
         messageId: '<msg-1@example.com>',
         fromAddress: 'recruiter@company.com',
@@ -571,7 +557,7 @@ describe('Database Schema & Repositories', () => {
         summary: 'Confirmed',
       });
 
-      await emailsRepo.create({
+      await repos.emailsRepo.create({
         imapUid: 2,
         messageId: '<msg-2@example.com>',
         fromAddress: 'recruiter@company.com',
@@ -582,7 +568,7 @@ describe('Database Schema & Repositories', () => {
         summary: 'Rejected',
       });
 
-      const confirmations = await emailsRepo.findByClassification('confirmation');
+      const confirmations = await repos.emailsRepo.findByClassification('confirmation');
       expect(confirmations).toHaveLength(1);
       expect(confirmations[0]!.classification).toBe('confirmation');
     });
@@ -590,7 +576,7 @@ describe('Database Schema & Repositories', () => {
 
   describe('QA Memory Repository', () => {
     it('should create and upsert by normalizedKey', async () => {
-      const item = await qaMemoryRepo.create({
+      const item = await repos.qaMemoryRepo.create({
         questionPattern: 'What is your salary expectation?',
         normalizedKey: 'salary-expectation',
         answer: '120k USD',
@@ -602,7 +588,7 @@ describe('Database Schema & Repositories', () => {
       expect(item.normalizedKey).toBe('salary-expectation');
 
       // Upsert with same normalizedKey
-      const updated = await qaMemoryRepo.upsert({
+      const updated = await repos.qaMemoryRepo.upsert({
         questionPattern: 'What are your salary expectations?',
         normalizedKey: 'salary-expectation',
         answer: '130k USD',
@@ -616,7 +602,7 @@ describe('Database Schema & Repositories', () => {
     });
 
     it('should find by normalizedKey', async () => {
-      await qaMemoryRepo.create({
+      await repos.qaMemoryRepo.create({
         questionPattern: 'Notice period?',
         normalizedKey: 'notice-period',
         answer: '30 days',
@@ -624,7 +610,7 @@ describe('Database Schema & Repositories', () => {
         updatedAt: Date.now(),
       });
 
-      const found = await qaMemoryRepo.findByNormalizedKey('notice-period');
+      const found = await repos.qaMemoryRepo.findByNormalizedKey('notice-period');
       expect(found).toBeDefined();
       expect(found!.answer).toBe('30 days');
     });
@@ -632,7 +618,7 @@ describe('Database Schema & Repositories', () => {
 
   describe('Runs Repository', () => {
     it('should create and finish run', async () => {
-      const run = await runsRepo.create({
+      const run = await repos.runsRepo.create({
         mode: 'full',
         dryRun: true,
         startedAt: Date.now(),
@@ -644,7 +630,7 @@ describe('Database Schema & Repositories', () => {
       expect(run.dryRun).toBe(true);
       expect(run.finishedAt).toBeNull();
 
-      const finished = await runsRepo.finish(run.id, { jobsFound: 10, applied: 3, succeeded: 3 }, 5000, 0.05);
+      const finished = await repos.runsRepo.finish(run.id, { jobsFound: 10, applied: 3, succeeded: 3 }, 5000, 0.05);
       expect(finished.finishedAt).toBeDefined();
       expect(finished.llmTokensUsed).toBe(5000);
       expect(finished.llmCostUsd).toBe(0.05);
@@ -653,7 +639,7 @@ describe('Database Schema & Repositories', () => {
 
   describe('Foreign Key Constraints', () => {
     it('should cascade delete evaluations when job is deleted', async () => {
-      const job = await jobsRepo.create({
+      const job = await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-123',
         url: 'https://example.com/job/123',
@@ -671,7 +657,7 @@ describe('Database Schema & Repositories', () => {
         discoveredAt: Date.now(),
       });
 
-      await evaluationsRepo.create({
+      await repos.evaluationsRepo.create({
         jobId: job.id,
         eligibilityVerdict: 'pass',
         disqualificationReasonsJson: JSON.stringify([]),
@@ -682,15 +668,15 @@ describe('Database Schema & Repositories', () => {
       });
 
       // Delete job via raw SQL to test cascade
-      const db = getDb();
+      const db = testDb.db;
       await db.delete(schema.jobs).where(eq(schema.jobs.id, job.id));
 
-      const eval_ = await evaluationsRepo.findByJobId(job.id);
+      const eval_ = await repos.evaluationsRepo.findByJobId(job.id);
       expect(eval_).toBeUndefined();
     });
 
     it('should cascade delete applications when job is deleted', async () => {
-      const job = await jobsRepo.create({
+      const job = await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-123',
         url: 'https://example.com/job/123',
@@ -708,8 +694,8 @@ describe('Database Schema & Repositories', () => {
         discoveredAt: Date.now(),
       });
 
-      const app = await applicationsRepo.create({ jobId: job.id, status: 'discovered', lastEventAt: Date.now() });
-      await applicationEventsRepo.create({
+      const app = await repos.applicationsRepo.create({ jobId: job.id, status: 'discovered', lastEventAt: Date.now() });
+      await repos.applicationEventsRepo.create({
         applicationId: app.id,
         eventType: 'status_changed',
         source: 'pipeline',
@@ -717,15 +703,15 @@ describe('Database Schema & Repositories', () => {
         createdAt: Date.now(),
       });
 
-      const db = getDb();
+      const db = testDb.db;
       await db.delete(schema.jobs).where(eq(schema.jobs.id, job.id));
 
-      const apps = await applicationsRepo.findByJobId(job.id);
+      const apps = await repos.applicationsRepo.findByJobId(job.id);
       expect(apps).toBeUndefined();
     });
 
     it('should set null on email matchedApplicationId when application is deleted', async () => {
-      const job = await jobsRepo.create({
+      const job = await repos.jobsRepo.create({
         source: 'greenhouse',
         externalId: 'ext-123',
         url: 'https://example.com/job/123',
@@ -743,9 +729,9 @@ describe('Database Schema & Repositories', () => {
         discoveredAt: Date.now(),
       });
 
-      const app = await applicationsRepo.create({ jobId: job.id, status: 'applied', lastEventAt: Date.now() });
+      const app = await repos.applicationsRepo.create({ jobId: job.id, status: 'applied', lastEventAt: Date.now() });
 
-      await emailsRepo.create({
+      await repos.emailsRepo.create({
         imapUid: 1,
         messageId: '<msg-1@example.com>',
         fromAddress: 'recruiter@company.com',
@@ -756,10 +742,10 @@ describe('Database Schema & Repositories', () => {
         summary: 'Interview scheduled',
       });
 
-      const db = getDb();
+      const db = testDb.db;
       await db.delete(schema.applications).where(eq(schema.applications.id, app.id));
 
-      const email = await emailsRepo.findByMessageId('<msg-1@example.com>');
+      const email = await repos.emailsRepo.findByMessageId('<msg-1@example.com>');
       expect(email?.matchedApplicationId).toBeNull();
     });
   });

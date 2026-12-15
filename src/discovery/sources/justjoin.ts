@@ -216,7 +216,7 @@ export class JustJoinSource implements JobSource {
     });
   }
 
-  private async fetchFromApi(targetTitles: string[]): Promise<RawJobPosting[]> {
+  private async fetchFromApi(_targetTitles: string[]): Promise<RawJobPosting[]> {
     const params = new URLSearchParams({
       page: '1',
       per_page: '50',

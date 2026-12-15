@@ -18,7 +18,7 @@ npx tsx src/cli/index.ts [global options] <command> [command options]
 
 | Flag | Description |
 |---|---|
-| `-w, --workspace <id>` | Target workspace ID under `workspaces/<id>/` (required for workspace-scoped commands: `discover`, `score`, `tailor`, `status`, `sync-mail`, `run`) |
+| `-w, --workspace <id>` | Target workspace ID under `workspaces/<id>/` (required for workspace-scoped commands: `discover`, `score`, `tailor`, `status`, `sync-mail`, `validate-cv`, `apply`, `jobs`, `inspect`, `run`) |
 | `-h, --help` | Display help for any command |
 | `-V, --version` | Display CLI version |
 
@@ -126,6 +126,61 @@ Connects to the workspace's configured IMAP mailbox (resolved via `preferences.y
 npm run jobber -- --workspace us sync-mail
 ```
 
+
+### `validate-cv`
+
+Validates `workspaces/<id>/CV.md` against the profile parser schema used by `tailor`. Reports validation errors with field paths, prints a summary on success, and emits non-fatal warnings for common silent issues.
+
+```bash
+npm run jobber -- --workspace us validate-cv
+```
+
+Exits with code 0 on success, non-zero on failure.
+
+---
+
+### `apply`
+
+Applies to tailored applications (`status ==='tailored'`) via the appropriate ATS adapter. Enforces `autoApplyMinScore` (default 75), daily caps, and company cooldowns from `preferences.yaml`. Supports `--dry-run` (fills form, captures screenshot, stops before Submit).
+
+```bash
+npm run jobber -- --workspace us apply
+npm run jobber -- --workspace us apply --dry-run
+```
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Force dry-run mode (no real ATS submissions); when omitted, respects `safety.dryRun` from `preferences.yaml` |
+
+---
+
+### `jobs`
+
+Lists jobs in a table with optional filters for minimum score, eligibility verdict, application status, and ATS type.
+
+```bash
+npm run jobber -- --workspace us jobs --min-score 70 --verdict pass --ats generic
+```
+
+| Option | Description |
+|---|---|
+| `--min-score <n>` | Minimum evaluation score threshold |
+| `--verdict <v>` | Filter by eligibility verdict: `pass`, `borderline`, `reject` |
+| `--status ` | Filter by application status: `shortlisted`, `tailored`, `applied`, etc. |
+| `--ats <t>` | Filter by ATS type: `generic`, `greenhouse`, `lever`, `ashby`, etc. |
+
+---
+
+### `inspect <jobId>`
+
+Shows a detailed view of a single job: title, company, score, verdict, rationale, disqualification reasons, apply URL, and application status + artifact paths.
+
+```bash
+npm run jobber -- --workspace us inspect 01J...
+```
+
+---
+
 ---
 
 ### `run`
@@ -142,7 +197,7 @@ npm run jobber -- --workspace us run
 
 | Option | Default | Description |
 |---|---|---|
-| `--dry-run` | `false` | Force dry-run mode (no real ATS submissions) |
+| `--dry-run` | Respects `safety.dryRun` from `preferences.yaml` when omitted; force dry-run mode when provided | no real ATS submissions |
 
 ---
 

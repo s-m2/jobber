@@ -78,7 +78,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
             <AlertCircleIcon className="w-8 h-8 text-red-400 mb-3" />
             <p className="text-sm text-red-400">{error}</p>
             <button
-              onClick={fetchMetrics}
+              onClick={() => { void fetchMetrics(); }}
               className="mt-4 text-xs text-primary underline underline-offset-2 hover:text-primary/80"
             >
               Retry
@@ -141,7 +141,7 @@ export function PublicStatsModal({ open, onClose }: PublicStatsModalProps) {
                                   Math.max(
                                     1,
                                     Math.max(
-                                      ...Object.values(metrics.byTrack)
+                                      ...Object.values<number>(metrics.byTrack)
                                     )
                                   )) *
                                 100
@@ -226,7 +226,7 @@ function StatCard({
   label,
   value,
   icon,
-  color,
+  color: _color,
 }: {
   label: string;
   value: number;
@@ -237,7 +237,7 @@ function StatCard({
     <div className="rounded-xl border border-border bg-secondary/30 p-4">
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        <div className="w-6 h-6 rounded bg-slate-800 flex items-center justify-center {color}">
+        <div className="w-6 h-6 rounded bg-slate-800 flex items-center justify-center {_color}">
           {icon}
         </div>
       </div>
@@ -248,17 +248,17 @@ function StatCard({
 
 function shareStats() {
   const text = `Jobber experiment stats: anonymized US vs EU job application funnel. Local-first, privacy-respecting. #Jobber #JobSearch #B2B`;
-  if (typeof navigator !== 'undefined' && (navigator as any).share) {
-    (navigator as any).share({ title: 'Jobber Experiment Stats', text });
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    void navigator.share({ title: 'Jobber Experiment Stats', text });
   } else {
     const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank');
+    void window.open(url, '_blank');
   }
 }
 
 function copyStats() {
   if (typeof navigator !== 'undefined' && navigator.clipboard) {
-    navigator.clipboard.writeText(
+    void navigator.clipboard.writeText(
       'Jobber experiment stats: anonymized US vs EU job application funnel.'
     );
   }

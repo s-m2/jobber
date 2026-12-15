@@ -7,9 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { jobs, evaluations, applications, runs, schema } from '../core/db/schema.js';
-import { eq, isNull } from 'drizzle-orm';
-import { discoverWorkspaces, createWorkspaceContext, resolveWorkspacePaths } from '../core/workspace.js';
-import { openDb } from '../core/db/index.js';
+import { resolveWorkspacePaths } from '../core/workspace.js';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '../..');

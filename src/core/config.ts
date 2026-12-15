@@ -13,8 +13,6 @@ const EnvSchema = z.object({
   FAST_MODEL: z.string().default('openrouter/auto'),
   SMART_MODEL: z.string().default('openrouter/auto'),
 
-  DATABASE_PATH: z.string().default('data/jobber.db'),
-
   CAMOFOX_URL: z.string().url().default('http://localhost:9377'),
   SEARXNG_URL: z.string().url().default('http://localhost:8080'),
 
@@ -178,30 +176,29 @@ function loadEnv(envPath?: string): Env {
   return cachedEnv;
 }
 
-function loadPreferences(prefsPath?: string): Preferences {
-  const path = prefsPath ?? resolve(__dirname, '../../profile/preferences.yaml');
-  if (cachedPreferences && cachedPrefsPath === path) return cachedPreferences;
+function loadPreferences(prefsPath: string): Preferences {
+  if (cachedPreferences && cachedPrefsPath === prefsPath) return cachedPreferences;
 
   let yamlContent: string;
   try {
-    yamlContent = readFileSync(path, 'utf-8');
+    yamlContent = readFileSync(prefsPath, 'utf-8');
   } catch (error) {
     throw new Error(
-      `Failed to read preferences file at ${path}. ` +
-        `Copy profile/preferences.yaml.example to profile/preferences.yaml and customize it.`,
+      `Failed to read preferences file at ${prefsPath}. ` +
+        `Copy workspaces/example-us/ or workspaces/example-eu/ to a workspace directory and customize its preferences.yaml.`,
       { cause: error }
     );
   }
 
   const parsed = yaml.load(yamlContent);
   cachedPreferences = PreferencesSchema.parse(parsed);
-  cachedPrefsPath = path;
+  cachedPrefsPath = prefsPath;
   return cachedPreferences;
 }
 
-export function getConfig(options?: string | { prefsPath?: string; envPath?: string }): { env: Env; preferences: Preferences } {
-  const prefsPath = typeof options === 'string' ? options : options?.prefsPath;
-  const envPath = typeof options === 'object' ? options?.envPath : undefined;
+export function getConfig(options: string | { prefsPath: string; envPath?: string }): { env: Env; preferences: Preferences } {
+  const prefsPath = typeof options === 'string' ? options : options.prefsPath;
+  const envPath = typeof options === 'object' ? options.envPath : undefined;
   return {
     env: loadEnv(envPath),
     preferences: loadPreferences(prefsPath),
@@ -212,7 +209,7 @@ export function getEnv(envPath?: string): Env {
   return loadEnv(envPath);
 }
 
-export function getPreferences(prefsPath?: string): Preferences {
+export function getPreferences(prefsPath: string): Preferences {
   return loadPreferences(prefsPath);
 }
 

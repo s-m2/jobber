@@ -75,7 +75,7 @@ Headline | Location | Phone | Email
 
 LinkedIn: url | GitHub: url
 
-Citizenship: X & Work Auth: US (1099 / C2C / B2B / EOR / W2) | EU ()
+Citizenship: X | Work Auth: US (1099 / C2C / B2B / EOR / W2) | EU ()
 
 ## Summary
 
@@ -119,6 +119,15 @@ Key parser constraints:
 - "Present" for current roles
 - Skills categories must match: Languages, Frontend, Backend, Databases, Cloud, Cloud & DevOps, Testing, Architecture, Other
 - Projects use `**Name**` then description, optional `| technologies`, optional URL line
+
+### Non-fatal warnings
+
+`validate-cv` emits non-fatal warnings (exit code still 0) for common silent issues:
+
+- Project with empty `technologies` array
+- Empty `education` section
+- Work authorization text leaked into `citizenship` field (use `|` separator, not `&`)
+- Contradictory years of experience between Summary and Experience sections
 
 ### Just worked example
 

@@ -1,9 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-
-const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 
 
 export const ContactInfoSchema = z.object({
@@ -584,23 +580,15 @@ function buildFactInventory(
 }
 
 
-let cachedProfile: CandidateProfile | null = null;
-let cachedProfilePath: string | null = null;
-
-export function parseCV(cvPath?: string): CandidateProfile {
-  const path = cvPath ?? resolve(__dirname, '../../profile/CV.md');
-  
-  if (cachedProfile && cachedProfilePath === path) {
-    return cachedProfile;
-  }
+export function parseCV(cvPath: string): CandidateProfile {
   
   let markdown: string;
   try {
-    markdown = readFileSync(path, 'utf-8');
+    markdown = readFileSync(cvPath, 'utf-8');
   } catch (error) {
     throw new Error(
-      `Failed to read CV file at ${path}. ` +
-      `Copy profile/CV.md.example to profile/CV.md and customize it.`,
+      `Failed to read CV file at ${cvPath}. ` +
+        `Copy workspaces/example-us/ or workspaces/example-eu/ to a workspace directory and customize its CV.md.`,
       { cause: error }
     );
   }
@@ -631,12 +619,5 @@ export function parseCV(cvPath?: string): CandidateProfile {
     throw new Error(`CV parsing produced invalid profile: ${result.error.message}`);
   }
   
-  cachedProfile = result.data;
-  cachedProfilePath = path;
-  return cachedProfile;
-}
-
-export function resetProfileCache(): void {
-  cachedProfile = null;
-  cachedProfilePath = null;
+  return result.data;
 }

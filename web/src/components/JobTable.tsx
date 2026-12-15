@@ -1,6 +1,5 @@
 import {
   Search,
-  Table,
   ExternalLink,
   ChevronRight,
 } from 'lucide-react';

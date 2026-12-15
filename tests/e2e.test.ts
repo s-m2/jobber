@@ -677,7 +677,7 @@ describe('E2E Smoke Test Suite (Offline)', () => {
     });
 
     it('GET /api/workspaces lists workspaces with stats', async () => {
-      const response = await server.inject({ method: 'GET', url: '/api/workspaces' });
+      const response = await server.inject({ method: 'GET', url: '/api/workspaces?demo=true' });
       expect(response.statusCode).toBe(200);
       const data = JSON.parse(response.payload);
       expect(data.workspaces).toBeInstanceOf(Array);
@@ -688,6 +688,17 @@ describe('E2E Smoke Test Suite (Offline)', () => {
       expect(exampleUs.stats).toBeDefined();
       expect(typeof exampleUs.stats.totalJobs).toBe('number');
       expect(typeof exampleUs.stats.totalApplications).toBe('number');
+    });
+
+    it('GET /api/workspaces excludes example workspaces when demo is not set', async () => {
+      const response = await server.inject({ method: 'GET', url: '/api/workspaces' });
+      expect(response.statusCode).toBe(200);
+      const data = JSON.parse(response.payload);
+      expect(data.workspaces).toBeInstanceOf(Array);
+      // example-us should NOT be in the list without demo=true
+      const exampleUs = data.workspaces.find((w: any) => w.id === 'example-us');
+      expect(exampleUs).toBeUndefined();
+    });
     });
 
     it('GET /api/metrics/public returns anonymized stats', async () => {
@@ -708,5 +719,21 @@ describe('E2E Smoke Test Suite (Offline)', () => {
       const data = JSON.parse(response.payload);
       expect(data).toBeDefined();
     });
+
+    it('GET /api/workspaces/:ws/jobs includes disqualificationReasons as array', async () => {
+      const response = await server.inject({
+        method: 'GET',
+        url: '/api/workspaces/example-us/jobs',
+      });
+      expect(response.statusCode).toBe(200);
+      const data = JSON.parse(response.payload);
+      expect(data.jobs).toBeInstanceOf(Array);
+
+      // Every job should have evaluation with disqualificationReasons as an array
+      for (const job of data.jobs) {
+        if (job.evaluation) {
+          expect(Array.isArray(job.evaluation.disqualificationReasons)).toBe(true);
+        }
+      }
+    });
   });
-});

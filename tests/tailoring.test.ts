@@ -39,8 +39,8 @@ import {
   verifyCoverLetter,
   type CoverLetter,
 } from '../src/tailoring/cover-letter.js';
-import { parseCV, resetProfileCache, type CandidateProfile } from '../src/core/profile-parser.js';
-import { resetLLMClient, LLMClient } from '../src/core/llm.js';
+import { parseCV, type CandidateProfile } from '../src/core/profile-parser.js';
+import { LLMClient } from '../src/core/llm.js';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const PROJECT_ROOT = resolve(__dirname, '..');
@@ -254,8 +254,6 @@ Jan Kowalski`,
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resetProfileCache();
-  resetLLMClient();
   testProfile = parseCV(EXAMPLE_CV_PATH);
   
   // Set required env
@@ -269,8 +267,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetProfileCache();
-  resetLLMClient();
 });
 
 describe('Resume Tailoring (with LLM mock)', () => {

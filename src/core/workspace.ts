@@ -25,6 +25,18 @@ export interface WorkspaceInfo {
   region: 'us' | 'eu' | 'global';
   isExample: boolean;
   paths: WorkspacePaths;
+  stats?: {
+    totalJobs: number;
+    totalApplications: number;
+    applicationsByStatus: Record<string, number>;
+    recentRuns: Array<{
+      id: string;
+      mode: string;
+      startedAt: number;
+      finishedAt: number | null;
+      error: string | null;
+    }>;
+  };
 }
 
 export interface WorkspaceContext {

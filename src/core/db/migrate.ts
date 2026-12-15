@@ -1,5 +1,5 @@
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import { getDb, closeDb, openDb } from './index.js';
+import { openDb } from './index.js';
 import { discoverWorkspaces, resolveWorkspacePaths } from '../workspace.js';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,15 +40,12 @@ async function main() {
     return;
   }
 
-  console.log('No workspaces found in workspaces/. Running migrations for default database...');
-  const db = getDb();
-  await migrate(db, { migrationsFolder });
-  console.log('Migrations completed successfully!');
-  closeDb();
+  console.log('No workspaces found in workspaces/. Nothing to migrate.');
 }
 
-main().catch((err) => {
-  console.error('Migration failed:', err);
-  closeDb();
-  process.exit(1);
-});
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((err) => {
+    console.error('Migration failed:', err);
+    process.exit(1);
+  });
+}
