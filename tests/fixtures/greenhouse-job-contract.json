@@ -1,0 +1,19 @@
+{
+  "id": 5678901,
+  "title": "Senior Backend Engineer (Contract)",
+  "company_name": "Datadog",
+  "location": {
+    "name": "Remote, US"
+  },
+  "content": "<p>Datadog is hiring a Senior Backend Engineer on a contract basis.</p><p>This is a remote position open to candidates in the US.</p><p>1099 or C2C only.</p>",
+  "metadata": {
+    "salary": {
+      "min": 150000,
+      "max": 200000,
+      "currency": "USD"
+    },
+    "telecommuting": true,
+    "employment_type": "Contract"
+  },
+  "absolute_url": "https://boards.greenhouse.io/datadog/jobs/5678901"
+}

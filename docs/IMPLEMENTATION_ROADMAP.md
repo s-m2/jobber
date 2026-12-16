@@ -152,7 +152,7 @@ Each task has a checkbox. When a task is complete, check it (`[x]`) and add a on
 - [x] 5.1 Harden `hn-hiring.ts`: filter reply/non-posting comments; tighten company/title splitting; reject salary-only / URL-only entries
 - [x] 5.2 Add `in-office` / `in-person` / `on-site` rejection patterns to `US_HARD_REJECTION_PATTERNS` in `eligibility.ts`
 - [x] 5.3 Add `jobber discover --source <name> --dry-run` inspect mode (sample fetch, print normalized fields, no SQLite write)
-- [ ] 5.4 Debug Greenhouse/Lever/Ashby SearXNG discovery; add anonymized fixture tests
+- [x] 5.4 Debug Greenhouse/Lever/Ashby SearXNG discovery; add anonymized fixture tests
 - [ ] 5.5 Live-verify WeWorkRemotely (RSS), Dice, JustJoin, NoFluffJobs one by one with fixture tests
 
 **Acceptance criteria:**

@@ -1,0 +1,13 @@
+{
+  "id": 9999999,
+  "title": "Senior Software Engineer",
+  "company_name": "Minimal Inc",
+  "location": {
+    "name": "Remote"
+  },
+  "content": "<p>We're hiring a Senior Software Engineer. Remote position. B2B or 1099 available.</p>",
+  "metadata": {
+    "telecommuting": true
+  },
+  "absolute_url": "https://boards.greenhouse.io/minimal/jobs/9999999"
+}

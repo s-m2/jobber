@@ -1,0 +1,18 @@
+{
+  "id": "hybrid-123",
+  "text": "Senior Full Stack Engineer (Hybrid, London)",
+  "descriptionPlain": "Company is hiring a Senior Full Stack Engineer. Hybrid role - 3 days in London office. Full-time position.",
+  "description": "<p>Company is hiring a Senior Full Stack Engineer. Hybrid role - 3 days in London office. Full-time position.</p>",
+  "categories": {
+    "location": "London, UK",
+    "commitment": "Full-time",
+    "team": "Engineering"
+  },
+  "salary": {
+    "min": 100000,
+    "max": 150000,
+    "currency": "GBP"
+  },
+  "workplaceType": "hybrid",
+  "applyUrl": "https://jobs.lever.co/company/hybrid-123"
+}

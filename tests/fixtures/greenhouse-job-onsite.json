@@ -1,0 +1,19 @@
+{
+  "id": 1111111,
+  "title": "Senior Software Engineer (Onsite, NYC)",
+  "company_name": "Acme Corp",
+  "location": {
+    "name": "New York, NY"
+  },
+  "content": "<p>Acme Corp is hiring a Senior Software Engineer for our NYC office.</p><p>Onsite required 5 days/week. W2 only.</p><p>Contract types: B2B, 1099 available for contractors.</p>",
+  "metadata": {
+    "salary": {
+      "min": 140000,
+      "max": 180000,
+      "currency": "USD"
+    },
+    "telecommuting": false,
+    "employment_type": "Full-time"
+  },
+  "absolute_url": "https://boards.greenhouse.io/acmecorp/jobs/1111111"
+}
