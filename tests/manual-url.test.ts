@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fetchJobFromUrl } from '../src/discovery/sources/manual-url.js';
-import { decodeHtmlEntities, stripHtmlTags, extractFirstMatch, deriveCompanyFromUrl } from '../src/discovery/sources/manual-url.js';
+import { decodeHtmlEntities, stripHtmlTags, extractFirstMatch, deriveCompanyFromUrl, extractBodyText } from '../src/discovery/sources/manual-url.js';
 
 const originalFetch = global.fetch;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -87,6 +87,77 @@ describe('manual-url HTML extraction', () => {
       expect(deriveCompanyFromUrl('https://boards.greenhouse.io/stripe/jobs/123')).toBe('Greenhouse');
       expect(deriveCompanyFromUrl('https://jobs.lever.co/vercel/abc')).toBe('Lever');
       expect(deriveCompanyFromUrl('https://example.com/page')).toBe('Example');
+    });
+  });
+
+  describe('extractBodyText', () => {
+    it('extracts text from article tag', () => {
+      const html = `<html><body><article>We are hiring a Senior Engineer. React and TypeScript required.</article></body></html>`;
+      const result = extractBodyText(html);
+      expect(result).toContain('Senior Engineer');
+      expect(result).toContain('React');
+      expect(result).toContain('TypeScript');
+    });
+
+    it('extracts text from main tag', () => {
+      const html = `<html><body><main>Full-stack role with Node.js and PostgreSQL.</main></body></html>`;
+      const result = extractBodyText(html);
+      expect(result).toContain('Full-stack role');
+      expect(result).toContain('Node.js');
+    });
+
+    it('extracts from section with job keyword in class', () => {
+      const html = `<html><body><section class="job-description">Senior Backend Engineer position. Go and Kubernetes experience required.</section></body></html>`;
+      const result = extractBodyText(html);
+      expect(result).toContain('Senior Backend Engineer');
+      expect(result).toContain('Go');
+      expect(result).toContain('Kubernetes');
+    });
+
+    it('extracts from div with job keyword in id', () => {
+      const html = `<html><body><div id="job-details">Frontend Engineer role. React and CSS required.</div></body></html>`;
+      const result = extractBodyText(html);
+      expect(result).toContain('Frontend Engineer');
+      expect(result).toContain('React');
+      expect(result).toContain('CSS');
+    });
+
+    it('falls back to body text when no semantic container found', () => {
+      const html = `<html><body>Data Engineer position. Python and Spark required.</body></html>`;
+      const result = extractBodyText(html);
+      expect(result).toContain('Data Engineer');
+      expect(result).toContain('Python');
+    });
+
+    it('removes script and style tags', () => {
+      const html = `<html><head><script>console.log('x');</script><style>body { color: red; }</style></head><body>DevOps Engineer role. AWS and Docker required.</body></html>`;
+      const result = extractBodyText(html);
+      expect(result).toContain('DevOps Engineer');
+      expect(result).toContain('AWS');
+      expect(result).not.toContain('console.log');
+      expect(result).not.toContain('color: red');
+    });
+
+    it('removes nav footer header aside tags', () => {
+      const html = `<html><body><nav>Navigation menu</nav><header>Site header</header><aside>Sidebar</aside><footer>Footer links</footer><main>Product Manager role. Agile and Jira required.</main></body></html>`;
+      const result = extractBodyText(html);
+      expect(result).toContain('Product Manager');
+      expect(result).toContain('Agile');
+      expect(result).not.toContain('Navigation menu');
+      expect(result).not.toContain('Site header');
+      expect(result).not.toContain('Sidebar');
+      expect(result).not.toContain('Footer links');
+    });
+
+    it('collapses whitespace and removes empty lines', () => {
+      const html = `<html><body><article>  QA Engineer   role.   Selenium   and   Playwright   required.  </article></body></html>`;
+      const result = extractBodyText(html);
+      expect(result).toBe('QA Engineer role. Selenium and Playwright required.');
+    });
+
+    it('returns empty string for empty html', () => {
+      const result = extractBodyText('<html><body></body></html>');
+      expect(result).toBe('');
     });
   });
 
@@ -178,6 +249,69 @@ describe('manual-url HTML extraction', () => {
       const result = await fetchJobFromUrl('https://example.com/job/1', 'pl_eu_english');
 
       expect(result.track).toBe('pl_eu_english');
+    });
+
+    it('uses body text when meta description is missing', async () => {
+      const html = `
+        <html>
+          <head><title>Senior DevOps Engineer</title></head>
+          <body>
+            <article>We are hiring a Senior DevOps Engineer. AWS, Terraform, and Kubernetes required. 5+ years experience.</article>
+          </body>
+        </html>
+      `;
+      mockFetch(html);
+
+      const result = await fetchJobFromUrl('https://example.com/job/devops', 'us_remote');
+
+      expect(result.descriptionMd).toContain('Senior DevOps Engineer');
+      expect(result.descriptionMd).toContain('AWS');
+      expect(result.descriptionMd).toContain('Terraform');
+      expect(result.descriptionMd).toContain('Kubernetes');
+      expect(result.metadata?.descriptionSource).toBe('body');
+    });
+
+    it('uses body text when meta description is too short', async () => {
+      const html = `
+        <html>
+          <head>
+            <title>Staff Engineer</title>
+            <meta name="description" content="Hi">
+          </head>
+          <body>
+            <article>Staff Engineer role. System design, mentorship, and architecture decisions. 8+ years experience required.</article>
+          </body>
+        </html>
+      `;
+      mockFetch(html);
+
+      const result = await fetchJobFromUrl('https://example.com/job/staff', 'us_remote');
+
+      expect(result.descriptionMd).toContain('Staff Engineer role');
+      expect(result.descriptionMd).toContain('System design');
+      expect(result.metadata?.descriptionSource).toBe('body');
+    });
+
+    it('uses meta description when it is sufficiently long', async () => {
+      const html = `
+        <html>
+          <head>
+            <title>Engineering Manager</title>
+            <meta name="description" content="Engineering Manager role. Lead a team of 10+ engineers. Define technical strategy and delivery roadmap.">
+          </head>
+          <body>
+            <article>Completely different body text that should not be used.</article>
+          </body>
+        </html>
+      `;
+      mockFetch(html);
+
+      const result = await fetchJobFromUrl('https://example.com/job/em', 'us_remote');
+
+      expect(result.descriptionMd).toContain('Engineering Manager role');
+      expect(result.descriptionMd).toContain('technical strategy');
+      expect(result.descriptionMd).not.toContain('Completely different body text');
+      expect(result.metadata?.descriptionSource).toBe('meta');
     });
   });
 });

@@ -19,6 +19,13 @@ const HTML_ENTITIES: Record<string, string> = {
   nbsp: ' ',
 };
 
+const JOB_CONTENT_KEYWORDS = [
+  'job', 'description', 'role', 'position', 'requirement', 'responsibility',
+  'about', 'details', 'overview', 'summary', 'qualification', 'duties',
+];
+
+const BOILERPLATE_TAGS = ['script', 'style', 'nav', 'footer', 'header', 'aside', 'noscript', 'form', 'input', 'button', 'select', 'textarea'];
+
 export function decodeHtmlEntities(text: string): string {
   return text.replace(HTML_ENTITY_REGEX, (match, entity) => {
     if (entity.startsWith('#')) {
@@ -41,6 +48,64 @@ export function extractFirstMatch(html: string, regex: RegExp): string | null {
   return decodeHtmlEntities(match[1]!.trim());
 }
 
+function removeBoilerplate(html: string): string {
+  let cleaned = html;
+
+  for (const tag of BOILERPLATE_TAGS) {
+    const tagRegex = new RegExp(`<${tag}[\\s\\S]*?</${tag}>`, 'gi');
+    cleaned = cleaned.replace(tagRegex, ' ');
+  }
+
+  cleaned = cleaned.replace(/<br\s*\/?>/gi, '\n');
+  cleaned = cleaned.replace(/<hr\s*\/?>/gi, '\n');
+  cleaned = cleaned.replace(/<p\s*\/?>/gi, '\n');
+
+  return cleaned;
+}
+
+function findJobContentSection(html: string): string | null {
+  const articleMatch = html.match(/<article[\s\S]*?<\/article>/i);
+  if (articleMatch) return articleMatch[0];
+
+  const mainMatch = html.match(/<main[\s\S]*?<\/main>/i);
+  if (mainMatch) return mainMatch[0];
+
+  for (const tag of ['section', 'div']) {
+    const sectionRegex = new RegExp(
+      `<${tag}[^>]*(?:class|id)="([^"]*)"[\\s\\S]*?<\\/${tag}>`,
+      'gi',
+    );
+    let match: RegExpExecArray | null;
+    while ((match = sectionRegex.exec(html)) !== null) {
+      const attrs = match[1]!.toLowerCase();
+      if (JOB_CONTENT_KEYWORDS.some(kw => attrs.includes(kw))) {
+        return match[0];
+      }
+    }
+  }
+
+  return null;
+}
+
+export function extractBodyText(html: string): string {
+  const cleaned = removeBoilerplate(html);
+
+  const jobSection = findJobContentSection(cleaned);
+
+  let sectionHtml: string;
+  if (jobSection) {
+    sectionHtml = jobSection;
+  } else {
+    const bodyMatch = cleaned.match(/<body[\s\S]*?<\/body>/i);
+    sectionHtml = bodyMatch ? bodyMatch[0] : cleaned;
+  }
+
+  const text = stripHtmlTags(sectionHtml);
+
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  return lines.join('\n');
+}
+
 export function deriveCompanyFromUrl(url: string): string {
   try {
     const hostname = new URL(url).hostname.toLowerCase();
@@ -53,6 +118,8 @@ export function deriveCompanyFromUrl(url: string): string {
     return 'Unknown Company';
   }
 }
+
+const MAX_DESCRIPTION_LENGTH = 5000;
 
 export async function fetchJobFromUrl(url: string, track: 'us_remote' | 'pl_eu_english'): Promise<RawJobPosting> {
   const response = await fetch(url, {
@@ -81,9 +148,23 @@ export async function fetchJobFromUrl(url: string, track: 'us_remote' | 'pl_eu_e
   const company = extractFirstMatch(html, HTML_OG_SITE_NAME_REGEX)
     ?? deriveCompanyFromUrl(url);
 
-  const descriptionMd = extractFirstMatch(html, HTML_OG_DESC_REGEX)
-    ?? extractFirstMatch(html, HTML_META_DESC_REGEX)
-    ?? '';
+  const metaDescription = extractFirstMatch(html, HTML_OG_DESC_REGEX)
+    ?? extractFirstMatch(html, HTML_META_DESC_REGEX);
+
+  let descriptionMd = metaDescription ?? '';
+  let descriptionSource = 'meta';
+
+  if (!metaDescription || metaDescription.length < 50) {
+    const bodyText = extractBodyText(html);
+    if (bodyText.length > (metaDescription?.length ?? 0)) {
+      descriptionMd = bodyText;
+      descriptionSource = 'body';
+    }
+  }
+
+  if (descriptionMd.length > MAX_DESCRIPTION_LENGTH) {
+    descriptionMd = descriptionMd.slice(0, MAX_DESCRIPTION_LENGTH).trim();
+  }
 
   const externalId = createHash('sha256').update(url).digest('hex').slice(0, 16);
 
@@ -109,6 +190,7 @@ export async function fetchJobFromUrl(url: string, track: 'us_remote' | 'pl_eu_e
       source: 'manual',
       fetchedAt: new Date().toISOString(),
       contentLength: html.length,
+      descriptionSource,
     },
     source: 'manual',
   };
