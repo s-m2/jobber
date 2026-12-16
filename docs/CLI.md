@@ -67,11 +67,14 @@ Fetches new job postings from all sources enabled in `workspaces/<id>/preference
 ```bash
 npm run jobber -- --workspace us discover
 npm run jobber -- --workspace us discover --source hn_hiring
+npm run jobber -- --workspace us discover --url https://company.com/careers/job/123
 ```
 
 | Option | Description |
 |---|---|
 | `-s, --source <name>` | Run a single source only (e.g., `remotive`, `himalayas`, `hn_hiring`, `wwr`, `greenhouse`, `lever`, `ashby`, `justjoin`, `nofluffjobs`, `dice`) |
+| `--url <url>` | Discover a single job from a direct URL (any domain, not just configured sources) |
+| `--track <track>` | Track for `--url`: `us_remote` or `pl_eu_english` (default: `us_remote`) |
 
 ---
 
