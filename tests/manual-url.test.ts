@@ -2,12 +2,20 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fetchJobFromUrl } from '../src/discovery/sources/manual-url.js';
 import { decodeHtmlEntities, stripHtmlTags, extractFirstMatch, deriveCompanyFromUrl, extractBodyText } from '../src/discovery/sources/manual-url.js';
 
+vi.mock('../src/discovery/sources/camofox-fetch.js', () => ({
+  fetchRenderedViaCamofox: vi.fn().mockResolvedValue(null),
+  isCamofoxAvailable: vi.fn().mockResolvedValue(false),
+}));
+
+import { fetchRenderedViaCamofox } from '../src/discovery/sources/camofox-fetch.js';
+
 const originalFetch = global.fetch;
 let fetchMock: ReturnType<typeof vi.fn>;
 
 function setupFetchMock() {
   fetchMock = vi.fn();
   global.fetch = fetchMock as unknown as typeof fetch;
+  (fetchRenderedViaCamofox as ReturnType<typeof vi.fn>).mockResolvedValue(null);
 }
 
 function teardownFetchMock() {
@@ -312,6 +320,81 @@ describe('manual-url HTML extraction', () => {
       expect(result.descriptionMd).toContain('technical strategy');
       expect(result.descriptionMd).not.toContain('Completely different body text');
       expect(result.metadata?.descriptionSource).toBe('meta');
+    });
+
+    describe('Camofox-first extraction', () => {
+      const camofoxSnapshot = `- link "Skip to main content" [e1]:
+  - /url: "#main"
+- banner:
+  - link "AgileGrid Solutions, go to home page" [e2]:
+    - /url: /
+    - img "AgileGrid Solutions logo"
+    - text: AgileGrid Solutions
+- main:
+  - text: US Tech Solutions
+  - heading "Javascript Developer" [level=1]
+  - text: Pontiac, Michigan, us Wednesday, December 16, 2026
+  - link "Apply now" [e8]:
+    - /url: https://us.thebigjobsite.com/redirectjob?id=09775425923EAEFCCC9991DD7F200520
+  - heading "Job description" [level=2]
+  - heading "Company Description" [level=3]
+  - paragraph: US Tech Solutions is a global staff augmentation firm providing a wide-range of talent on-demand.
+  - heading "Job Description" [level=3]
+  - paragraph: Provide technology consulting to external customers and internal project teams. Responsible for providing technical support and/or leadership in the creation and delivery of technology solutions.
+  - heading "Qualifications" [level=3]
+  - list:
+    - listitem [e9]: Experience with server-side development with Object Oriented Languages such as Java/PHP/C#/Ruby/Python.
+    - listitem [e10]: An expert level of JS/jQuery/AJAX/CSS3/HTML5`;
+
+      it('uses camofox snapshot for title, company, and description', async () => {
+        (fetchRenderedViaCamofox as ReturnType<typeof vi.fn>).mockResolvedValueOnce(camofoxSnapshot);
+
+        const result = await fetchJobFromUrl('https://www.agilegridsolutions.com/job-details/123', 'us_remote');
+
+        expect(fetchRenderedViaCamofox).toHaveBeenCalledTimes(1);
+        expect(result.title).toBe('Javascript Developer');
+        expect(result.company).toBe('US Tech Solutions');
+        expect(result.descriptionMd).toContain('Provide technology consulting');
+        expect(result.descriptionMd).toContain('technical support');
+        expect(result.metadata?.extractionMethod).toBe('camofox');
+        expect(result.metadata?.descriptionSource).toBe('camofox');
+      });
+
+      it('falls back to server-side when camofox returns null', async () => {
+        (fetchRenderedViaCamofox as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+
+        const html = `
+          <html>
+            <head>
+              <title>Senior Developer</title>
+              <meta name="description" content="We are hiring a Senior Developer with React and TypeScript experience.">
+            </head>
+            <body></body>
+          </html>
+        `;
+        mockFetch(html);
+
+        const result = await fetchJobFromUrl('https://example.com/job/456', 'us_remote');
+
+        expect(result.title).toBe('Senior Developer');
+        expect(result.descriptionMd).toContain('Senior Developer with React');
+        expect(result.metadata?.extractionMethod).toBe('server');
+        expect(result.metadata?.descriptionSource).toBe('meta');
+      });
+
+      it('uses camofox company derived from URL when not in snapshot', async () => {
+        const snapshotWithoutCompany = `- main:
+  - heading "Senior Designer" [level=1]
+  - paragraph: We are hiring a Senior Designer with Figma experience.`;
+
+        (fetchRenderedViaCamofox as ReturnType<typeof vi.fn>).mockResolvedValueOnce(snapshotWithoutCompany);
+
+        const result = await fetchJobFromUrl('https://jobs.lever.co/vercel/abc123', 'us_remote');
+
+        expect(result.title).toBe('Senior Designer');
+        expect(result.company).toBe('Lever');
+        expect(result.metadata?.extractionMethod).toBe('camofox');
+      });
     });
   });
 });

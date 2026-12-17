@@ -1,6 +1,7 @@
 import type { RawJobPosting, ContractType, RemotePolicy, AtsType } from '../types.js';
 import { detectAtsType } from '../types.js';
 import { createHash } from 'node:crypto';
+import { fetchRenderedViaCamofox } from './camofox-fetch.js';
 
 const HTML_TITLE_REGEX = /<title[^>]*>([\s\S]*?)<\/title>/i;
 const HTML_META_DESC_REGEX = /<meta[^>]+name\s*=\s*["']description["'][^>]+content\s*=\s*["']([^"']*)["'][^>]*>/i;
@@ -25,6 +26,8 @@ const JOB_CONTENT_KEYWORDS = [
 ];
 
 const BOILERPLATE_TAGS = ['script', 'style', 'nav', 'footer', 'header', 'aside', 'noscript', 'form', 'input', 'button', 'select', 'textarea'];
+
+const MAX_DESCRIPTION_LENGTH = 5000;
 
 export function decodeHtmlEntities(text: string): string {
   return text.replace(HTML_ENTITY_REGEX, (match, entity) => {
@@ -119,46 +122,161 @@ export function deriveCompanyFromUrl(url: string): string {
   }
 }
 
-const MAX_DESCRIPTION_LENGTH = 5000;
+const SNAPSHOT_HEADING_REGEX = /- heading "([^"]+)" \[level=(\d)\]/;
+const SNAPSHOT_PARAGRAPH_REGEX = /- paragraph: (.+)/;
+const SNAPSHOT_TEXT_REGEX = /- text: (.+)/;
+const SNAPSHOT_LISTITEM_REGEX = /- listitem(?: \[e\d+\])?: (.+)/;
+
+function extractTitleFromSnapshot(snapshot: string): string | null {
+  const lines = snapshot.split('\n');
+  for (const line of lines) {
+    const match = line.match(SNAPSHOT_HEADING_REGEX);
+    if (match && match[2] === '1') {
+      return match[1]!.trim();
+    }
+  }
+  return null;
+}
+
+function extractCompanyFromSnapshot(snapshot: string): string | null {
+  const lines = snapshot.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line) continue;
+    const match = line.match(SNAPSHOT_HEADING_REGEX);
+    if (match && match[2] === '1') {
+      const prevLine = lines[i - 1];
+      if (prevLine) {
+        const textMatch = prevLine.match(SNAPSHOT_TEXT_REGEX);
+        if (textMatch) {
+          return textMatch[1]!.trim();
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function extractDescriptionFromSnapshot(snapshot: string): string | null {
+  const lines = snapshot.split('\n');
+  const paragraphs: string[] = [];
+  let inJobDescription = false;
+
+  for (const line of lines) {
+    const headingMatch = line.match(SNAPSHOT_HEADING_REGEX);
+    if (headingMatch) {
+      const level = headingMatch[2];
+      const headingText = headingMatch[1]!;
+
+      if (!inJobDescription) {
+        if (/^(?:Job description|Job Description|Description)$/i.test(headingText)) {
+          inJobDescription = true;
+        }
+        continue;
+      }
+
+      if (level === '1' || level === '2') {
+        break;
+      }
+      continue;
+    }
+
+    if (inJobDescription) {
+      const paraMatch = line.match(SNAPSHOT_PARAGRAPH_REGEX);
+      if (paraMatch) {
+        paragraphs.push(paraMatch[1]!.trim());
+      }
+
+      const listItemMatch = line.match(SNAPSHOT_LISTITEM_REGEX);
+      if (listItemMatch) {
+        paragraphs.push(listItemMatch[1]!.trim());
+      }
+    }
+  }
+
+  if (paragraphs.length > 0) {
+    return paragraphs.join('\n');
+  }
+  return null;
+}
+
+function parseCamofoxSnapshot(snapshot: string): {
+  title: string | null;
+  company: string | null;
+  descriptionMd: string | null;
+} {
+  return {
+    title: extractTitleFromSnapshot(snapshot),
+    company: extractCompanyFromSnapshot(snapshot),
+    descriptionMd: extractDescriptionFromSnapshot(snapshot),
+  };
+}
 
 export async function fetchJobFromUrl(url: string, track: 'us_remote' | 'pl_eu_english'): Promise<RawJobPosting> {
-  const response = await fetch(url, {
-    headers: {
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'User-Agent': 'Jobber/0.1.0 (local-first job discovery)',
-    },
-    signal: AbortSignal.timeout(30000),
-  });
+  const camofoxSnapshot = await fetchRenderedViaCamofox(url);
+  let title: string;
+  let company: string;
+  let descriptionMd: string;
+  let descriptionSource: string;
+  let extractionMethod: string;
+  let contentLength: number;
 
-  if (!response.ok) {
-    throw new Error(`Failed to fetch ${url}: ${response.status} ${response.statusText}`);
-  }
+  if (camofoxSnapshot) {
+    const parsed = parseCamofoxSnapshot(camofoxSnapshot);
+    contentLength = camofoxSnapshot.length;
+    extractionMethod = 'camofox';
 
-  const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.includes('text/html') && !contentType.includes('application/xhtml')) {
-    throw new Error(`URL does not serve HTML content (content-type: ${contentType})`);
-  }
+    title = parsed.title ?? 'Untitled Position';
+    company = parsed.company ?? deriveCompanyFromUrl(url);
 
-  const html = await response.text();
+    if (parsed.descriptionMd) {
+      descriptionMd = parsed.descriptionMd;
+      descriptionSource = 'camofox';
+    } else {
+      descriptionMd = '';
+      descriptionSource = 'camofox-empty';
+    }
+  } else {
+    const response = await fetch(url, {
+      headers: {
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'User-Agent': 'Jobber/0.1.0 (local-first job discovery)',
+      },
+      signal: AbortSignal.timeout(30000),
+    });
 
-  const title = extractFirstMatch(html, HTML_OG_TITLE_REGEX)
-    ?? extractFirstMatch(html, HTML_TITLE_REGEX)
-    ?? 'Untitled Position';
+    if (!response.ok) {
+      throw new Error(`Failed to fetch ${url}: ${response.status} ${response.statusText}`);
+    }
 
-  const company = extractFirstMatch(html, HTML_OG_SITE_NAME_REGEX)
-    ?? deriveCompanyFromUrl(url);
+    const contentType = response.headers.get('content-type') ?? '';
+    if (!contentType.includes('text/html') && !contentType.includes('application/xhtml')) {
+      throw new Error(`URL does not serve HTML content (content-type: ${contentType})`);
+    }
 
-  const metaDescription = extractFirstMatch(html, HTML_OG_DESC_REGEX)
-    ?? extractFirstMatch(html, HTML_META_DESC_REGEX);
+    const html = await response.text();
+    contentLength = html.length;
+    extractionMethod = 'server';
 
-  let descriptionMd = metaDescription ?? '';
-  let descriptionSource = 'meta';
+    title = extractFirstMatch(html, HTML_OG_TITLE_REGEX)
+      ?? extractFirstMatch(html, HTML_TITLE_REGEX)
+      ?? 'Untitled Position';
 
-  if (!metaDescription || metaDescription.length < 50) {
-    const bodyText = extractBodyText(html);
-    if (bodyText.length > (metaDescription?.length ?? 0)) {
-      descriptionMd = bodyText;
-      descriptionSource = 'body';
+    company = extractFirstMatch(html, HTML_OG_SITE_NAME_REGEX)
+      ?? deriveCompanyFromUrl(url);
+
+    const metaDescription = extractFirstMatch(html, HTML_OG_DESC_REGEX)
+      ?? extractFirstMatch(html, HTML_META_DESC_REGEX);
+
+    descriptionMd = metaDescription ?? '';
+    descriptionSource = 'meta';
+
+    if (!metaDescription || metaDescription.length < 50) {
+      const bodyText = extractBodyText(html);
+      if (bodyText.length > (metaDescription?.length ?? 0)) {
+        descriptionMd = bodyText;
+        descriptionSource = 'body';
+      }
     }
   }
 
@@ -189,8 +307,9 @@ export async function fetchJobFromUrl(url: string, track: 'us_remote' | 'pl_eu_e
     metadata: {
       source: 'manual',
       fetchedAt: new Date().toISOString(),
-      contentLength: html.length,
+      contentLength,
       descriptionSource,
+      extractionMethod,
     },
     source: 'manual',
   };
