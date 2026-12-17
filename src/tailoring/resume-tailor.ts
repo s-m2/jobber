@@ -396,7 +396,7 @@ export async function tailorResume(
       citizenship: profile.contact.citizenship,
       workAuthorization: profile.contact.workAuthorization,
     },
-    summary: (sanitizePlaceholderText(summaryResult.data) || profile.summary || job.title).slice(0, 500),
+    summary: (sanitizePlaceholderText(summaryResult.data) || profile.summary || job.title).slice(0, 800),
     experience: experienceResult.data.items.map((e) => ({
       ...e,
       companyLocation: e.companyLocation ?? undefined,
