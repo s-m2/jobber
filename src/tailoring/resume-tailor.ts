@@ -387,7 +387,7 @@ export async function tailorResume(
   const tailoredResume: TailoredResume = {
     contact: {
       fullName: profile.contact.fullName,
-      headline: profile.contact.headline,
+      headline: job.title,
       location: profile.contact.location,
       phone: profile.contact.phone,
       email: profile.contact.email,
