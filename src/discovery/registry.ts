@@ -109,7 +109,8 @@ export class JobPersister {
   constructor(private ctx: WorkspaceContext) {}
 
   
-  async persist(postings: RawJobPosting[]): Promise<number> {
+  async persist(postings: RawJobPosting[]): Promise<{ count: number; ids: string[] }> {
+    const insertedIds: string[] = [];
     let inserted = 0;
 
     for (const posting of postings) {
@@ -126,8 +127,9 @@ export class JobPersister {
         continue; 
       }
 
+      const id = crypto.randomUUID();
       await this.ctx.db.insert(jobsTable).values({
-        id: crypto.randomUUID(),
+        id,
         source: posting.source ?? this.inferSourceFromUrl(posting.applyUrl),
         externalId: posting.externalId,
         url: posting.sourceUrl,
@@ -148,10 +150,11 @@ export class JobPersister {
         discoveredAt: posting.discoveredAt,
       });
 
+      insertedIds.push(id);
       inserted++;
     }
 
-    return inserted;
+    return { count: inserted, ids: insertedIds };
   }
 
   
@@ -190,7 +193,7 @@ export async function runDiscovery(ctx: WorkspaceContext, registry: DiscoveryReg
 
   for (const [track, postings] of results) {
     totalDiscovered += postings.length;
-    const inserted = await persister.persist(postings);
+    const { count: inserted } = await persister.persist(postings);
     totalInserted += inserted;
     byTrack[track] = inserted;
   }

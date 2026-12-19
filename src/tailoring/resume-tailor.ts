@@ -387,7 +387,7 @@ export async function tailorResume(
   const tailoredResume: TailoredResume = {
     contact: {
       fullName: profile.contact.fullName,
-      headline: profile.contact.headline,
+      headline: job.title,
       location: profile.contact.location,
       phone: profile.contact.phone,
       email: profile.contact.email,
@@ -396,7 +396,7 @@ export async function tailorResume(
       citizenship: profile.contact.citizenship,
       workAuthorization: profile.contact.workAuthorization,
     },
-    summary: sanitizePlaceholderText(summaryResult.data).slice(0, 500),
+    summary: (sanitizePlaceholderText(summaryResult.data) || profile.summary || job.title).slice(0, 800),
     experience: experienceResult.data.items.map((e) => ({
       ...e,
       companyLocation: e.companyLocation ?? undefined,

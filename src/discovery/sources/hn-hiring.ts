@@ -30,7 +30,6 @@ interface AlgoliaSearchResponse {
   processingTimeMS: number;
 }
 
-
 const HN_TITLE_KEYWORDS = [
   'engineer',
   'developer',
@@ -51,6 +50,41 @@ const HN_TITLE_KEYWORDS = [
   'senior',
 ];
 
+const JOB_POSTING_INDICATORS = [
+  'hiring',
+  'looking for',
+  'seeking',
+  'open position',
+  'join our',
+  'we are hiring',
+  'position available',
+  'role',
+  'apply',
+  'remote',
+  'contract',
+  'b2b',
+  '1099',
+  'c2c',
+  'eor',
+  'w2',
+  'full-time',
+  'full time',
+  'benefits',
+  'equity',
+  'compensation',
+  'salary',
+];
+
+const NON_JOB_PATTERNS = [
+  /^salary/i,
+  /^compensation only/i,
+  /^pay range/i,
+  /^\$?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\s*[-–—]\s*\$?\d{1,3}(?:,\d{3})*(?:\.\d{2})?/,
+  /^https?:\/\//,
+  /^www\./,
+  /^remote\s*(only|ok|available)?\s*$/i,
+  /^onsite\s*(only|required)?\s*$/i,
+];
 
 async function fetchLatestHiringThread(): Promise<AlgoliaHit | null> {
   const searchUrl = new URL(`${ALGOLIA_API_URL}/search_by_date`);
@@ -83,7 +117,6 @@ async function fetchLatestHiringThread(): Promise<AlgoliaHit | null> {
   return hiringThread ?? null;
 }
 
-
 async function fetchThreadComments(threadId: string): Promise<AlgoliaHit[]> {
   const searchUrl = new URL(`${ALGOLIA_API_URL}/search`);
   searchUrl.searchParams.set('query', '');
@@ -109,15 +142,61 @@ async function fetchThreadComments(threadId: string): Promise<AlgoliaHit[]> {
 
   return searchResponse.hits.filter(hit => {
     const body = hit.comment_text ?? hit.text;
+    const storyId = hit.story_id;
+    const parentId = hit.parent_id;
+
     return (
-      hit.parent_id !== null &&
-      hit.story_id !== null &&
+      storyId !== null &&
+      parentId !== null &&
+      parentId === storyId &&
       typeof body === 'string' &&
       body.length > 100
     );
   });
 }
 
+function looksLikeJobPosting(text: string): boolean {
+  const lower = text.toLowerCase();
+
+  for (const pattern of NON_JOB_PATTERNS) {
+    if (pattern.test(lower)) {
+      return false;
+    }
+  }
+
+  let indicatorCount = 0;
+  for (const indicator of JOB_POSTING_INDICATORS) {
+    if (lower.includes(indicator)) {
+      indicatorCount++;
+    }
+  }
+
+  return indicatorCount >= 2;
+}
+
+function parseCompanyAndTitle(firstLine: string): { company: string; title: string } {
+  const separators = [' - ', ' | ', ' – ', ' — ', ' :: ', ': '];
+
+  for (const sep of separators) {
+    const parts = firstLine.split(sep);
+    if (parts.length >= 2) {
+      const company = parts[0]!.trim();
+      const title = parts[1]!.trim();
+      if (company.length > 1 && title.length > 1) {
+        return { company, title };
+      }
+    }
+  }
+
+  const words = firstLine.split(/\s+/);
+  if (words.length >= 3) {
+    const potentialCompany = words.slice(0, 2).join(' ');
+    const potentialTitle = words.slice(2).join(' ');
+    return { company: potentialCompany, title: potentialTitle };
+  }
+
+  return { company: 'Unknown Company', title: firstLine };
+}
 
 function parseHnJobComment(comment: AlgoliaHit, targetTitles: string[]): Partial<RawJobPosting> | null {
   const rawText = comment.comment_text ?? comment.text ?? '';
@@ -131,30 +210,14 @@ function parseHnJobComment(comment: AlgoliaHit, targetTitles: string[]): Partial
     .replace(/&#x2F;/g, '/');
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
 
-  if (lines.length < 2) return null;
+  if (lines.length < 3) return null;
+
+  if (!looksLikeJobPosting(text)) {
+    return null;
+  }
 
   const firstLine = lines[0]!;
-
-  let company = 'Unknown Company';
-  let title = 'Software Engineer';
-
-  const separators = [' - ', ' | ', ' – ', ' — ', ' :: ', ': '];
-  let foundSeparator = false;
-
-  for (const sep of separators) {
-    const parts = firstLine.split(sep);
-    if (parts.length >= 2) {
-      company = parts[0]!.trim();
-      title = parts[1]!.trim();
-      foundSeparator = true;
-      break;
-    }
-  }
-
-  if (!foundSeparator) {
-    title = comment.title || 'Software Engineer';
-    company = firstLine.split(' ').slice(0, 3).join(' ');
-  }
+  const { company, title } = parseCompanyAndTitle(firstLine);
 
   let location = '';
   const locationPatterns = [
@@ -178,7 +241,6 @@ function parseHnJobComment(comment: AlgoliaHit, targetTitles: string[]): Partial
   }
 
   const contractTypes = extractContractTypes(text);
-
   const remotePolicy = determineRemotePolicy(text, location);
 
   const titleLower = title.toLowerCase();
@@ -285,7 +347,6 @@ function detectAtsType(url: string): AtsType | null {
   return null;
 }
 
-
 export class HnHiringSource implements JobSource {
   readonly name = 'hn_hiring' as const;
   readonly track = 'us_remote' as const;
@@ -303,7 +364,7 @@ export class HnHiringSource implements JobSource {
     console.log(`[HN Hiring] Found thread: ${thread.title} (${thread.objectID})`);
 
     const comments = await fetchThreadComments(thread.objectID);
-    console.log(`[HN Hiring] Fetched ${comments.length} comments`);
+    console.log(`[HN Hiring] Fetched ${comments.length} top-level comments`);
 
     const postings: RawJobPosting[] = [];
 

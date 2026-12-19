@@ -366,8 +366,8 @@ describe('Track B Discovery Sources', () => {
 
       // Validate RawJobPosting structure
       expect(posting.externalId).toBe('offer-456');
-      expect(posting.applyUrl).toBe('https://justjoin.it/offers/offer-456');
-      expect(posting.sourceUrl).toBe('https://justjoin.it/offers/offer-456');
+      expect(posting.applyUrl).toBe('https://justjoin.it/job-offers/offer-456');
+      expect(posting.sourceUrl).toBe('https://justjoin.it/job-offers/offer-456');
       expect(posting.company).toBe('Test Corp Sp. z o.o.');
       expect(posting.title).toBe('Senior Backend Engineer');
       expect(posting.track).toBe('pl_eu_english');

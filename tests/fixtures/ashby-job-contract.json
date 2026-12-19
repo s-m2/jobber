@@ -1,0 +1,16 @@
+{
+  "id": "contract-ashby-456",
+  "title": "Staff ML Engineer (Contract, Remote EU)",
+  "location": "Remote, EU",
+  "descriptionHtml": "<p>We're looking for a Staff ML Engineer on a contract basis. Fully remote within EU.</p><p>B2B or EOR preferred.</p>",
+  "description": "We're looking for a Staff ML Engineer on a contract basis. Fully remote within EU. B2B or EOR preferred.",
+  "compensation": {
+    "min": 180000,
+    "max": 250000,
+    "currency": "EUR"
+  },
+  "compensationTierSummary": "€180k - €250k",
+  "isRemote": true,
+  "employmentType": "Contract",
+  "applyUrl": "https://jobs.ashbyhq.com/mlcompany/contract-ashby-456"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "onsite-ashby-789",
+  "title": "Senior Software Engineer (Onsite, Berlin)",
+  "location": "Berlin, Germany",
+  "descriptionHtml": "<p>We're hiring a Senior Software Engineer for our Berlin office. Onsite 4 days/week.</p><p>Full-time W2 position (or German equivalent).</p>",
+  "description": "We're hiring a Senior Software Engineer for our Berlin office. Onsite 4 days/week. Full-time W2 position (or German equivalent).",
+  "compensation": {
+    "min": 90000,
+    "max": 130000,
+    "currency": "EUR"
+  },
+  "compensationTierSummary": "€90k - €130k",
+  "isRemote": false,
+  "employmentType": "Full-time",
+  "applyUrl": "https://jobs.ashbyhq.com/berlincompany/onsite-ashby-789"
+}

@@ -276,6 +276,449 @@ describe('Track A Discovery Sources', () => {
         expect(job.metadata).toBeDefined();
       }
     });
+
+    describe('Edge case: Contract type extraction from employment_type', () => {
+      it('should extract 1099 from Greenhouse Contract employment_type', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://boards.greenhouse.io/datadog/jobs/5678901',
+            title: 'Senior Backend Engineer (Contract)',
+            content: 'Contract position',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        // Mock all 15 SearXNG queries
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const ghContractJob = loadFixture<any>('greenhouse-job-contract.json');
+        mockFetchOnce(ghContractJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.company === 'Datadog');
+        expect(job).toBeDefined();
+        expect(job?.contractTypes).toContain('1099');
+        expect(job?.contractTypes).toContain('c2c');
+      });
+
+      it('should extract 1099 from Lever Contract commitment', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://jobs.lever.co/company/contract-123',
+            title: 'Contract Engineer',
+            content: 'Contract position',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const leverContractJob = {
+          id: 'contract-123',
+          text: 'Contract Engineer',
+          descriptionPlain: 'Contract position',
+          description: '<p>Contract position</p>',
+          categories: { location: 'Remote', commitment: 'Contract', team: 'Engineering' },
+          workplaceType: 'remote',
+          applyUrl: 'https://jobs.lever.co/company/contract-123',
+        };
+        mockFetchOnce(leverContractJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.title === 'Contract Engineer');
+        expect(job).toBeDefined();
+        expect(job?.contractTypes).toContain('1099');
+      });
+
+      it('should extract 1099 from Ashby Contract employmentType', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://jobs.ashbyhq.com/mlcompany/contract-ashby-456',
+            title: 'Staff ML Engineer (Contract, Remote EU)',
+            content: 'Contract position',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const ashbyContractJob = loadFixture<any>('ashby-job-contract.json');
+        mockFetchOnce(ashbyContractJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.company === 'Mlcompany');
+        expect(job).toBeDefined();
+        expect(job?.contractTypes).toContain('1099');
+        expect(job?.contractTypes).toContain('b2b');
+      });
+    });
+
+    describe('Edge case: Remote policy detection', () => {
+      it('should detect hybrid from Lever workplaceType', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://jobs.lever.co/company/hybrid-123',
+            title: 'Senior Full Stack Engineer (Hybrid, London)',
+            content: 'Hybrid role',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const leverHybridJob = loadFixture<any>('lever-job-hybrid.json');
+        mockFetchOnce(leverHybridJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.title.includes('Hybrid'));
+        expect(job).toBeDefined();
+        expect(job?.remotePolicy).toBe('hybrid');
+      });
+
+      it('should detect onsite from Greenhouse telecommuting: false', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://boards.greenhouse.io/acmecorp/jobs/1111111',
+            title: 'Senior Software Engineer (Onsite, NYC)',
+            content: 'Onsite required 1099',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const ghOnsiteJob = loadFixture<any>('greenhouse-job-onsite.json');
+        mockFetchOnce(ghOnsiteJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.company === 'Acme Corp');
+        expect(job).toBeDefined();
+        expect(job?.remotePolicy).toBe('onsite');
+      });
+
+      it('should detect onsite from Ashby isRemote: false', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://jobs.ashbyhq.com/berlincompany/onsite-ashby-789',
+            title: 'Senior Software Engineer (Onsite, Berlin)',
+            content: 'Onsite required 1099',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const ashbyOnsiteJob = loadFixture<any>('ashby-job-onsite.json');
+        mockFetchOnce(ashbyOnsiteJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.company === 'Berlincompany');
+        expect(job).toBeDefined();
+        expect(job?.remotePolicy).toBe('onsite');
+      });
+
+      it('should detect remote_eu from EU location keywords', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://jobs.ashbyhq.com/mlcompany/contract-ashby-456',
+            title: 'Staff ML Engineer (Contract, Remote EU)',
+            content: 'Remote EU position',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const ashbyContractJob = loadFixture<any>('ashby-job-contract.json');
+        mockFetchOnce(ashbyContractJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.company === 'Mlcompany');
+        expect(job).toBeDefined();
+        expect(job?.remotePolicy).toBe('remote_eu');
+      });
+    });
+
+    describe('Edge case: Minimal API responses (missing optional fields)', () => {
+      it('should handle Greenhouse minimal response', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://boards.greenhouse.io/minimal/jobs/9999999',
+            title: 'Senior Software Engineer',
+            content: 'Minimal job 1099 remote',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const ghMinimalJob = loadFixture<any>('greenhouse-job-minimal.json');
+        mockFetchOnce(ghMinimalJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.company === 'Minimal Inc');
+        expect(job).toBeDefined();
+        expect(job?.title).toBe('Senior Software Engineer');
+        expect(job?.remotePolicy).toBe('remote_global');
+        expect(job?.salaryMin).toBeNull();
+        expect(job?.salaryMax).toBeNull();
+        expect(job?.salaryCurrency).toBeNull();
+        expect(job?.contractTypes.length).toBeGreaterThan(0);
+      });
+
+      it('should handle Lever minimal response', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://jobs.lever.co/minimal/minimal-lever',
+            title: 'Senior Software Engineer',
+            content: 'Minimal job 1099 remote',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const leverMinimalJob = loadFixture<any>('lever-job-minimal.json');
+        mockFetchOnce(leverMinimalJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.title === 'Senior Software Engineer' && r.atsType === 'lever');
+        expect(job).toBeDefined();
+        expect(job?.remotePolicy).toBe('remote_global');
+        expect(job?.salaryMin).toBeNull();
+        expect(job?.salaryMax).toBeNull();
+        expect(job?.contractTypes.length).toBeGreaterThan(0);
+      });
+
+      it('should handle Ashby minimal response', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://jobs.ashbyhq.com/minimal/minimal-ashby',
+            title: 'Senior Software Engineer',
+            content: 'Minimal job 1099 remote',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const ashbyMinimalJob = loadFixture<any>('ashby-job-minimal.json');
+        mockFetchOnce(ashbyMinimalJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.title === 'Senior Software Engineer' && r.atsType === 'ashby');
+        expect(job).toBeDefined();
+        expect(job?.remotePolicy).toBe('remote_global');
+        expect(job?.salaryMin).toBeNull();
+        expect(job?.salaryMax).toBeNull();
+        expect(job?.contractTypes.length).toBeGreaterThan(0);
+      });
+    });
+
+    describe('Edge case: Different currencies', () => {
+      it('should parse GBP salary from Lever', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://jobs.lever.co/company/hybrid-123',
+            title: 'Senior Full Stack Engineer (Hybrid, London)',
+            content: 'Hybrid role',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const leverHybridJob = loadFixture<any>('lever-job-hybrid.json');
+        mockFetchOnce(leverHybridJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.title.includes('Hybrid'));
+        expect(job).toBeDefined();
+        expect(job?.salaryCurrency).toBe('GBP');
+        expect(job?.salaryMin).toBe(100000);
+        expect(job?.salaryMax).toBe(150000);
+      });
+
+      it('should parse EUR salary from Ashby', async () => {
+        const source = new AtsSearxngSource();
+
+        const searxngResponse = {
+          results: [{
+            url: 'https://jobs.ashbyhq.com/berlincompany/onsite-ashby-789',
+            title: 'Senior Software Engineer (Onsite, Berlin)',
+            content: 'Onsite required 1099',
+            engine: 'google',
+            parsed_url: [],
+            template: '',
+            engines: [],
+            positions: [],
+            score: 0.9,
+          }],
+          query: '',
+          number_of_results: 1,
+          suggestions: [],
+          corrections: [],
+          answers: [],
+          infoboxes: [],
+        };
+        for (let i = 0; i < 15; i++) mockFetchOnce(searxngResponse);
+
+        const ashbyOnsiteJob = loadFixture<any>('ashby-job-onsite.json');
+        mockFetchOnce(ashbyOnsiteJob);
+
+        const results = await source.discover(TEST_PREFS);
+
+        const job = results.find(r => r.company === 'Berlincompany');
+        expect(job).toBeDefined();
+        expect(job?.salaryCurrency).toBe('EUR');
+        expect(job?.salaryMin).toBe(90000);
+        expect(job?.salaryMax).toBe(130000);
+      });
+    });
+
   });
 
   describe('HnHiringSource', () => {

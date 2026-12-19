@@ -136,11 +136,12 @@ async function recordRunFinish(
 
 async function cmdDiscover(
   ctx: WorkspaceContext,
-  options: { source?: string },
+  options: { source?: string; url?: string; track?: string; dryRun?: boolean; limit?: number },
   runContext?: { repos: Repos; runId: string; dryRun: boolean }
 ): Promise<RunStats> {
+  const effectiveDryRun = options.dryRun ?? runContext?.dryRun ?? false;
   const repos = runContext?.repos ?? createRepositories(ctx.db, ctx.sqlite);
-  const runId = runContext?.runId ?? await recordRunStart(repos, 'discover', runContext?.dryRun ?? false);
+  const runId = runContext?.runId ?? await recordRunStart(repos, 'discover', effectiveDryRun);
   const startTime = Date.now();
   const totalTokens = 0;
   const totalCost = 0;
@@ -148,6 +149,73 @@ async function cmdDiscover(
   let stats: RunStats;
 
   try {
+    if (options.url && options.source) {
+      throw new Error('Cannot specify both --url and --source');
+    }
+
+    if (options.url) {
+      const track = (options.track ?? 'us_remote') as 'us_remote' | 'pl_eu_english';
+      const trackConfig = ctx.preferences.tracks[track];
+      if (!trackConfig) {
+        throw new Error(`Unknown track: ${track}`);
+      }
+
+      const { fetchJobFromUrl } = await import('../discovery/sources/manual-url.js');
+      const posting = await fetchJobFromUrl(options.url, track);
+
+      const { deduplicatePostings } = await import('../discovery/deduplicator.js');
+      const { unique } = deduplicatePostings([posting]);
+
+      if (effectiveDryRun) {
+        console.log(`\n🔍 Dry-run inspect for URL: ${options.url}`);
+        console.log(`\n📋 Extracted fields (no SQLite write):\n`);
+        console.log(`  externalId: ${posting.externalId}`);
+        console.log(`  applyUrl: ${posting.applyUrl}`);
+        console.log(`  sourceUrl: ${posting.sourceUrl}`);
+        console.log(`  company: ${posting.company}`);
+        console.log(`  title: ${posting.title}`);
+        console.log(`  track: ${posting.track}`);
+        console.log(`  contractTypes: ${JSON.stringify(posting.contractTypes)}`);
+        console.log(`  location: ${posting.location || '(empty)'}`);
+        console.log(`  remotePolicy: ${posting.remotePolicy}`);
+        console.log(`  salaryMin: ${posting.salaryMin ?? 'null'}`);
+        console.log(`  salaryMax: ${posting.salaryMax ?? 'null'}`);
+        console.log(`  salaryCurrency: ${posting.salaryCurrency ?? 'null'}`);
+        console.log(`  atsType: ${posting.atsType ?? 'null'}`);
+        console.log(`  descriptionMd: ${posting.descriptionMd.slice(0, 200)}...`);
+        console.log(`  metadata: ${JSON.stringify(posting.metadata, null, 2)}`);
+        console.log('');
+        stats = { discovered: 1, inserted: 0, byTrack: { [track]: 0 }, errors: [] };
+      } else {
+        if (unique.length === 0) {
+          console.log(`ℹ️  Job already exists (duplicate URL): ${options.url}`);
+          stats = { discovered: 1, inserted: 0, byTrack: { [track]: 0 }, errors: [] };
+        } else {
+          const { JobPersister } = await import('../discovery/registry.js');
+          const persister = new JobPersister(ctx);
+          const { count: inserted, ids } = await persister.persist(unique);
+
+          stats = { discovered: 1, inserted, byTrack: { [track]: inserted }, errors: [] };
+
+          if (ids.length > 0) {
+            console.log(`\n✅ Discovered job from URL: ${options.url}`);
+            console.log(`   Job ID: ${ids[0]}`);
+            console.log(`   Title: ${posting.title}`);
+            console.log(`   Company: ${posting.company}`);
+            console.log(`   ATS Type: ${posting.atsType ?? 'generic'}`);
+            console.log(`   Source: manual`);
+            console.log(`   Track: ${track}`);
+            console.log(`\n   Next steps:`);
+            console.log(`     npm run jobber -- --workspace ${ctx.name} score --limit 1`);
+            console.log(`     npm run jobber -- --workspace ${ctx.name} tailor ${ids[0]}`);
+          } else {
+            console.log(`ℹ️  Job already exists (duplicate URL): ${options.url}`);
+          }
+        }
+      }
+      return stats as RunStats;
+    }
+
     await registerSources(ctx);
 
     if (options.source) {
@@ -163,12 +231,50 @@ async function cmdDiscover(
       const { deduplicatePostings } = await import('../discovery/deduplicator.js');
       const { unique } = deduplicatePostings(postings);
 
-      const { JobPersister } = await import('../discovery/registry.js');
-      const persister = new JobPersister(ctx);
-      const inserted = await persister.persist(unique);
+      const limited = options.limit ? unique.slice(0, options.limit) : unique;
 
-      stats = { discovered: postings.length, inserted, byTrack: { [track]: inserted }, errors: [] };
+      if (effectiveDryRun) {
+        console.log(`\n🔍 Dry-run inspect for source: ${options.source}`);
+        console.log(`   Found ${postings.length} postings (${unique.length} unique, showing ${limited.length})`);
+        console.log(`\n📋 Sample normalized fields (no SQLite write):\n`);
+        for (const posting of limited) {
+          console.log(`  externalId: ${posting.externalId}`);
+          console.log(`  applyUrl: ${posting.applyUrl}`);
+          console.log(`  sourceUrl: ${posting.sourceUrl}`);
+          console.log(`  company: ${posting.company}`);
+          console.log(`  title: ${posting.title}`);
+          console.log(`  track: ${posting.track}`);
+          console.log(`  contractTypes: ${JSON.stringify(posting.contractTypes)}`);
+          console.log(`  location: ${posting.location || '(empty)'}`);
+          console.log(`  remotePolicy: ${posting.remotePolicy}`);
+          console.log(`  salaryMin: ${posting.salaryMin ?? 'null'}`);
+          console.log(`  salaryMax: ${posting.salaryMax ?? 'null'}`);
+          console.log(`  salaryCurrency: ${posting.salaryCurrency ?? 'null'}`);
+          console.log(`  atsType: ${posting.atsType ?? 'null'}`);
+          console.log(`  descriptionMd: ${posting.descriptionMd.slice(0, 120)}...`);
+          console.log(`  metadata: ${JSON.stringify(posting.metadata, null, 2)}`);
+          console.log('');
+        }
+        stats = { discovered: postings.length, inserted: 0, byTrack: { [track]: 0 }, errors: [] };
+      } else {
+        const { JobPersister } = await import('../discovery/registry.js');
+        const persister = new JobPersister(ctx);
+        const { count: inserted, ids } = await persister.persist(unique);
+
+        stats = { discovered: postings.length, inserted, byTrack: { [track]: inserted }, errors: [] };
+
+        if (ids.length > 0) {
+          console.log(`\n🆔 New job ID(s):`);
+          for (const id of ids) {
+            console.log(`   ${id}`);
+          }
+        }
+      }
     } else {
+      if (effectiveDryRun) {
+        console.log(`❌ --dry-run requires --source <name>`);
+        process.exit(1);
+      }
       const result = await runDiscovery(ctx);
       stats = {
         discovered: result.discovered,
@@ -178,20 +284,22 @@ async function cmdDiscover(
       };
     }
 
-    if (!runContext) {
+    if (!runContext && !effectiveDryRun) {
       await recordRunFinish(repos, runId, stats, totalTokens, totalCost);
     }
-    console.log(`✅ Discovery complete in ${Date.now() - startTime}ms`);
-    console.log(`   Discovered: ${stats.discovered}, Inserted: ${stats.inserted}`);
-    if (stats.byTrack) {
-      for (const [track, count] of Object.entries(stats.byTrack)) {
-        console.log(`   ${track}: ${count} new jobs`);
+    if (!effectiveDryRun) {
+      console.log(`✅ Discovery complete in ${Date.now() - startTime}ms`);
+      console.log(`   Discovered: ${stats.discovered}, Inserted: ${stats.inserted}`);
+      if (stats.byTrack) {
+        for (const [track, count] of Object.entries(stats.byTrack)) {
+          console.log(`   ${track}: ${count} new jobs`);
+        }
       }
     }
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : 'Unknown error';
     errors.push(errMsg);
-    if (!runContext) {
+    if (!runContext && !effectiveDryRun) {
       await recordRunFinish(repos, runId, { errors }, totalTokens, totalCost, errMsg);
     }
     console.error(`❌ Discovery failed: ${errMsg}`);
@@ -1183,6 +1291,10 @@ const _pipeline = program
   .command('discover')
   .description('Discover jobs from enabled sources')
   .option('-s, --source <name>', 'Run single source only')
+  .option('--url <url>', 'Discover a single job from a direct URL (any domain)')
+  .option('--track <track>', 'Track for --url: us_remote or pl_eu_english (default: us_remote)')
+  .option('--dry-run', 'Inspect mode: fetch and print normalized fields, no SQLite write')
+  .option('-l, --limit <n>', 'Max postings to show in dry-run', (val) => parseInt(val, 10), 10)
   .action(async (options) => {
     if (!program.opts().workspace) {
       console.error('❌ --workspace <id> is required for discover');

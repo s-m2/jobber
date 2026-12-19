@@ -24,6 +24,7 @@ export const jobs = sqliteTable('jobs', {
       'dice',
       'linkedin',
       'indeed',
+      'manual',
     ],
   }).notNull(),
   externalId: text('external_id'),
